@@ -1,0 +1,980 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>工程机械：超市建造</title>
+<script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js"}}</script>
+<style>
+*{box-sizing:border-box;margin:0;padding:0}
+html,body{width:100%;height:100%;overflow:hidden;background:var(--ui-ink);font:14px/1.4 ui-monospace,SFMono-Regular,Menlo,monospace;color:var(--ui-text)}
+#stage{position:fixed;inset:0;width:100vw;height:100vh;display:block}
+.hud-panel{position:fixed;background:var(--ui-plate);border:2px solid var(--iron);color:var(--ui-text);box-shadow:0 4px 12px var(--ui-ink-65)}
+.rivet{position:absolute;width:6px;height:6px;border-radius:50%;background:var(--ui-ink);opacity:.5;pointer-events:none}
+.rivet.tl{top:4px;left:4px}.rivet.tr{top:4px;right:4px}.rivet.bl{bottom:4px;left:4px}.rivet.br{bottom:4px;right:4px}
+.hazard{height:24px;width:100%;background:repeating-linear-gradient(-45deg,var(--yellow) 0 12px,var(--ui-ink) 12px 24px)}
+#hud-top{top:10px;left:12px;right:12px;z-index:10}
+.top-inner{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:8px 14px;flex-wrap:wrap}
+#hud-title{font-weight:900;font-size:20px;letter-spacing:1px;transform:skewX(-2deg);background:linear-gradient(180deg,var(--yellow-lt),var(--yellow));-webkit-background-clip:text;color:transparent;-webkit-text-stroke:1px var(--ink-brown);filter:drop-shadow(2px 2px 0 var(--ink-brown))}
+.hud-group{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.hud-readout{background:var(--ui-ink-65);color:var(--ui-text);padding:4px 10px;border:1px solid var(--iron);font-size:14px}
+#hud-left{top:128px;left:12px;width:248px;z-index:10}
+.left-inner{padding:10px 12px;display:flex;flex-direction:column;gap:8px}
+.hud-btn{border-radius:6px;background:linear-gradient(180deg,var(--yellow-lt),var(--ui-warn));border:3px solid var(--ink-brown);box-shadow:inset 0 -2px 0 var(--ink-brown);color:var(--ink-brown);font-weight:700;font-size:14px;padding:6px 12px;cursor:pointer}
+.hud-btn:active{transform:translateY(1px)}
+#hud-hint{left:12px;bottom:12px;padding:6px 12px;z-index:10}
+#hud-toast{right:12px;bottom:12px;padding:8px 14px;z-index:10;display:none}
+#err-banner{position:fixed;inset:auto 24px 56px 24px;padding:14px 18px;background:var(--ui-ink);color:var(--ui-text);border:3px solid var(--ui-warn);z-index:99;display:none;font-size:15px}
+</style>
+</head>
+<body>
+<canvas id="stage"></canvas>
+<div id="hud-top" class="hud-panel">
+  <div class="hazard"></div>
+  <span class="rivet tl"></span><span class="rivet tr"></span><span class="rivet bl"></span><span class="rivet br"></span>
+  <div class="top-inner">
+    <div id="hud-title">工程机械：超市建造</div>
+    <div class="hud-group">
+      <span id="hud-phase" class="hud-readout">P0 场地清理 0%</span>
+      <span id="hud-mode" class="hud-readout">沙盘态 · 1x</span>
+      <span id="hud-cards" class="hud-readout">知识卡 0/18</span>
+    </div>
+  </div>
+  <div class="hazard"></div>
+</div>
+<div id="hud-left" class="hud-panel">
+  <div class="hazard"></div>
+  <span class="rivet tl"></span><span class="rivet tr"></span><span class="rivet bl"></span><span class="rivet br"></span>
+  <div class="left-inner">
+    <div id="hud-mach" class="hud-readout">挖掘机 · EXC · 原地待命</div>
+    <div class="hud-group">
+      <button id="btn-takeover" class="hud-btn" type="button">接管</button>
+      <button id="btn-cards" class="hud-btn" type="button">知识卡</button>
+    </div>
+  </div>
+  <div class="hazard"></div>
+</div>
+<div id="hud-hint" class="hud-panel hud-readout">A/D 原地回转 · 沙盘骨架（自动回转中）</div>
+<div id="hud-toast" class="hud-panel hud-readout"></div>
+<div id="err-banner"></div>
+<script id="data" type="application/json">
+{
+  "machines": [{
+    "id": "exc", "cls": "excavator", "nameZh": "挖掘机", "nameEn": "Excavator",
+    "massT": 21, "powerKw": 110,
+    "control": {
+      "drive": {"keys": ["KeyW", "KeyS"]}, "swing": {"keys": ["KeyA", "KeyD"]},
+      "armIK": {"mouse": "x", "keys": ["ArrowLeft", "ArrowRight", "ArrowUp", "ArrowDown"]},
+      "dig": {"mouse": "left", "keys": ["Enter"]}, "precision": "ShiftLeft"
+    },
+    "ai": {"cycleS": 45, "payloadM3": 1.0, "progressPerCycle": 0.004},
+    "parts": [
+      {"id": "tracks", "nameZh": "履带底盘", "nameEn": "Tracks", "role": "支撑与行走", "spec": "4.4m", "explodeDir": [0, -1, 0]},
+      {"id": "house", "nameZh": "回转平台", "nameEn": "House", "role": "360度回转", "spec": "21t", "explodeDir": [0, 1, 0]},
+      {"id": "boom", "nameZh": "动臂", "nameEn": "Boom", "role": "举升斗杆", "spec": "5.7m", "explodeDir": [0, 1, -1], "anim": "boomCyl"},
+      {"id": "stick", "nameZh": "斗杆", "nameEn": "Stick", "role": "控制作业半径", "spec": "2.9m", "explodeDir": [0, 0, -1]},
+      {"id": "bucket", "nameZh": "铲斗", "nameEn": "Bucket", "role": "切削装土", "spec": "1.0m3", "explodeDir": [0, -1, -1]}
+    ]
+  }],
+  "cards": [
+    {"machine": "exc", "kind": "principle", "title": "动臂斗杆杠杆力", "body": "液压缸推力经动臂与斗杆铰点形成杠杆，决定斗齿最大切削力。", "lab": "excLever", "fact": "斗杆越靠近垂直，铲斗切入土体越省力。", "src": "教学简化"},
+    {"machine": "exc", "kind": "structure", "title": "履带接地比压", "body": "两条宽履带把21吨机身重量分散到大面积地面，避免松软土陷车。", "lab": "excLever", "fact": "履带虽重，单位面积压强常比小汽车轮胎还低。", "src": "教学简化"},
+    {"machine": "exc", "kind": "process", "title": "分层开挖防塌方", "body": "基坑分三层各2米下挖并保留坡角，防止边坡土体失稳滑塌。", "lab": "excLever", "fact": "超挖0.15米不仅多耗土方，还会削弱支护稳定性。", "src": "教学简化"}
+  ],
+  "jobs": [{"id": "T-EXC-01", "machine": "exc", "titleZh": "基坑开挖", "refTimeS": 360}],
+  "phases": [{"id": "P0", "nameZh": "场地清理", "targetMin": 6}],
+  "strings": {
+    "zh": {
+      "title": "工程机械：超市建造", "modeSandbox": "沙盘态", "takeover": "接管", "cards": "知识卡",
+      "offline": "需要联网加载 three.js，请检查网络后刷新重试。"
+    },
+    "en": {}
+  }
+}
+</script>
+<script type="module">
+window.EM = window.EM || { machines: {} };
+
+// ===== REGION: look =====
+const PALETTE = {
+  YELLOW: '#E8A821', YELLOW_DK: '#9C6E1E', YELLOW_LT: '#F4C845',
+  RUST: '#8D6B47', RUST_DK: '#584030', STEEL: '#6A6E72',
+  IRON: '#33322F', GLASS: '#2C3B45', INK_BROWN: '#33200E',
+  DIRT_DRY: '#C2A585', DIRT_WET: '#8E6E4E', ROCK: '#8A8073',
+  ROCK_DK: '#565046', CONCRETE: '#B0ADA4', ASPHALT: '#2E2C29',
+  SKY_TOP: '#AFC6D4', SKY_LOW: '#DCE6EA', SKY_WARM: '#E6D2B0',
+  WATER: '#33587C', GREEN: '#6E8A4A', UI_PLATE: '#565559',
+  UI_INK: '#262528', UI_TEXT: '#E4E0D8', UI_WARN: '#E09A1A'
+};
+const SANDBOX_CFG = { fov: 30, pitchDeg: 42, sunInt: 1.6, hemiInt: 0.55, fogNear: 80, fogFar: 420 };
+const OPERATING_CFG = { fov: 65, sunInt: 2.0, hemiInt: 0.45 };
+function hexToRgba(hex, a) {
+  const n = parseInt(hex.slice(1), 16);
+  return `rgba(${(n >> 16) & 255},${(n >> 8) & 255},${n & 255},${a})`;
+}
+function applyHudSkin() {
+  const s = document.documentElement.style;
+  for (const [k, v] of Object.entries(PALETTE)) {
+    s.setProperty('--' + k.toLowerCase().replace(/_/g, '-'), v);
+  }
+  s.setProperty('--ui-ink-65', hexToRgba(PALETTE.UI_INK, 0.65));
+}
+function createMaterials(THREE) {
+  const grad = new THREE.DataTexture(new Uint8Array([89,89,89,255,178,178,178,255,255,255,255,255]), 3, 1, THREE.RGBAFormat);
+  grad.minFilter = THREE.NearestFilter;
+  grad.magFilter = THREE.NearestFilter;
+  grad.needsUpdate = true;
+  const toon = (color) => new THREE.MeshToonMaterial({ color, gradientMap: grad });
+  return {
+    body: toon(PALETTE.YELLOW), bodyDk: toon(PALETTE.YELLOW_DK),
+    iron: toon(PALETTE.IRON), steel: toon(PALETTE.STEEL),
+    glass: toon(PALETTE.GLASS), dirt: toon(PALETTE.DIRT_DRY),
+    rust: toon(PALETTE.RUST_DK)
+  };
+}
+window.EM.look = { PALETTE, SANDBOX_CFG, OPERATING_CFG, applyHudSkin, createMaterials };
+// ===== END REGION: look =====
+
+// ===== REGION: core =====
+const listeners = new Map();
+const state = { mode: 'Boot', timeScale: 1, paused: false, data: null };
+function on(evt, fn) {
+  if (!listeners.has(evt)) listeners.set(evt, new Set());
+  listeners.get(evt).add(fn);
+}
+function emit(evt, payload) {
+  const set = listeners.get(evt);
+  if (set) for (const fn of set) fn(payload);
+}
+function setMode(m) {
+  state.mode = m;
+  emit('mode', m);
+}
+function loadData() {
+  const el = document.getElementById('data');
+  if (!el) throw new Error('Missing <script id="data">');
+  const d = JSON.parse(el.textContent);
+  for (const k of ['machines', 'cards', 'jobs', 'phases', 'strings']) {
+    if (!d || !(k in d)) throw new Error(`Missing data key: ${k}`);
+  }
+  state.data = d;
+  return d;
+}
+function startLoop(onFixed, onRender) {
+  const FIXED = 1 / 60;
+  let last = performance.now(), acc = 0;
+  function frame(now) {
+    const dt = Math.min(0.05, Math.max(0, (now - last) / 1000));
+    last = now;
+    if (!state.paused) {
+      acc += dt * (state.mode === 'Sandbox' ? state.timeScale : 1);
+      while (acc >= FIXED) { onFixed(FIXED); acc -= FIXED; }
+    }
+    onRender(dt);
+    requestAnimationFrame(frame);
+  }
+  requestAnimationFrame(frame);
+}
+function saveSlot() { throw new Error('TODO: R-TECH-07'); }
+function loadSlot() { throw new Error('TODO: R-TECH-07'); }
+window.EM.core = { state, on, emit, setMode, loadData, startLoop, saveSlot, loadSlot };
+// ===== END REGION: core =====
+
+// ===== REGION: world =====
+const W = {
+  CORE_CELLS: 512, CELL: 0.25, HALF: 64, GRID_N: 513,
+  CHUNK_CELLS: 64, CHUNKS: 8, OUTER_HALF: 160, MAX_REBUILD: 4
+};
+const V_TOTAL = W.GRID_N * W.GRID_N;
+const height = new Float32Array(V_TOTAL);
+const baseHeight = new Float32Array(V_TOTAL);
+const compaction = new Float32Array(V_TOTAL);
+const dirty = new Set();
+const st = { inited: false, group: null, chunks: [], mat: null, sharedIdx: null, pumpId: 0, volDelta: 0, rebuiltTotal: 0 };
+let cols = null;
+
+function idx(ix, iz) { return iz * W.GRID_N + ix; }
+function clampI(v, lo, hi) { return v < lo ? lo : (v > hi ? hi : v); }
+function initColors(THREE) {
+  if (cols) return cols;
+  const P = window.EM.look.PALETTE;
+  const c = (k) => new THREE.Color(P[k]);
+  cols = {
+    top: c('DIRT_DRY'), wet: c('DIRT_WET'), clay: c('RUST'),
+    sand: c('SKY_WARM').lerp(c('DIRT_DRY'), 0.35),
+    rock: c('ROCK'), rockDk: c('ROCK_DK'), green: c('GREEN'), tmp: new THREE.Color()
+  };
+  return cols;
+}
+function outerHeight(x, z) {
+  const edge = Math.max(Math.abs(x) - W.HALF, Math.abs(z) - W.HALF, 0);
+  if (edge <= 0) return 0;
+  const t = Math.min(1, edge / 20);
+  const wave = Math.sin(x * 0.055) * Math.cos(z * 0.048) * 2.2 + Math.sin((x + z) * 0.03) * 1.1;
+  return t * t * (1.2 + Math.max(-0.4, wave));
+}
+function sampleCore(arr, x, z) {
+  const gx = clampI((x + W.HALF) / W.CELL, 0, W.CORE_CELLS);
+  const gz = clampI((z + W.HALF) / W.CELL, 0, W.CORE_CELLS);
+  const x0 = Math.min(W.CORE_CELLS - 1, gx | 0), z0 = Math.min(W.CORE_CELLS - 1, gz | 0);
+  const tx = gx - x0, tz = gz - z0, i00 = idx(x0, z0);
+  const a = arr[i00] * (1 - tx) + arr[i00 + 1] * tx;
+  const b = arr[i00 + W.GRID_N] * (1 - tx) + arr[i00 + W.GRID_N + 1] * tx;
+  return a * (1 - tz) + b * tz;
+}
+function sampleHeight(x, z) {
+  if (Math.abs(x) <= W.HALF && Math.abs(z) <= W.HALF) return sampleCore(height, x, z);
+  const x0 = Math.floor(x), z0 = Math.floor(z), tx = x - x0, tz = z - z0;
+  const a = outerHeight(x0, z0) * (1 - tx) + outerHeight(x0 + 1, z0) * tx;
+  const b = outerHeight(x0, z0 + 1) * (1 - tx) + outerHeight(x0 + 1, z0 + 1) * tx;
+  return a * (1 - tz) + b * tz;
+}
+function sampleLayer(x, z) {
+  if (Math.abs(x) > W.HALF || Math.abs(z) > W.HALF) return 'topsoil';
+  const d = sampleCore(baseHeight, x, z) - sampleCore(height, x, z);
+  if (d < 0.6) return 'topsoil';
+  if (d < 2.0) return 'clay';
+  return d < 3.6 ? 'sand' : 'rock';
+}
+function sampleCompaction(x, z) {
+  if (Math.abs(x) > W.HALF || Math.abs(z) > W.HALF) return 0;
+  return sampleCore(compaction, x, z);
+}
+function writeVertexColor(out, k, i) {
+  const d = baseHeight[i] - height[i], comp = compaction[i], c = cols.tmp;
+  if (d < 0.6) {
+    c.copy(cols.top);
+    if (d < -0.04) c.lerp(cols.wet, Math.min(0.45, -d * 0.4));
+    if (comp > 0.01) c.lerp(cols.rockDk, comp * 0.42);
+  } else if (d < 2.0) {
+    c.copy(cols.clay).lerp(cols.wet, (d - 0.6) / 1.4 * 0.45);
+  } else if (d < 3.6) {
+    c.copy(cols.sand).lerp(cols.top, (d - 2.0) / 1.6 * 0.25);
+  } else {
+    c.copy(cols.rockDk).lerp(cols.rock, Math.max(0, 1 - (d - 3.6) / 1.5) * 0.35);
+  }
+  out[k] = c.r; out[k + 1] = c.g; out[k + 2] = c.b;
+}
+function buildSharedIndices() {
+  if (st.sharedIdx) return st.sharedIdx;
+  const n = W.CHUNK_CELLS, row = n + 1, arr = new Uint16Array(n * n * 6);
+  let p = 0;
+  for (let z = 0; z < n; z++) {
+    for (let x = 0; x < n; x++) {
+      const a = z * row + x, b = a + 1, c = a + row, d = c + 1;
+      arr[p++] = a; arr[p++] = c; arr[p++] = b;
+      arr[p++] = b; arr[p++] = c; arr[p++] = d;
+    }
+  }
+  st.sharedIdx = arr;
+  return arr;
+}
+function rebuildChunk(cid) {
+  const cx = cid % W.CHUNKS, cz = (cid / W.CHUNKS) | 0;
+  const x0 = cx * W.CHUNK_CELLS, z0 = cz * W.CHUNK_CELLS, n = W.CHUNK_CELLS + 1;
+  const geo = st.chunks[cid].geometry;
+  const pos = geo.attributes.position.array;
+  const norm = geo.attributes.normal.array;
+  const col = geo.attributes.color.array;
+  const span = 2 * W.CELL;
+  for (let lz = 0; lz < n; lz++) {
+    const gz = z0 + lz, wz = -W.HALF + gz * W.CELL;
+    for (let lx = 0; lx < n; lx++) {
+      const gx = x0 + lx, wx = -W.HALF + gx * W.CELL, vi = lz * n + lx, k = vi * 3, gi = idx(gx, gz);
+      pos[k] = wx; pos[k + 1] = height[gi]; pos[k + 2] = wz;
+      const hl = gx > 0 ? height[gi - 1] : height[gi];
+      const hr = gx < W.CORE_CELLS ? height[gi + 1] : height[gi];
+      const hd = gz > 0 ? height[gi - W.GRID_N] : height[gi];
+      const hu = gz < W.CORE_CELLS ? height[gi + W.GRID_N] : height[gi];
+      const nx = (hl - hr) / span, nz = (hd - hu) / span, inv = 1 / Math.hypot(nx, 1, nz);
+      norm[k] = nx * inv; norm[k + 1] = inv; norm[k + 2] = nz * inv;
+      writeVertexColor(col, k, gi);
+    }
+  }
+  geo.attributes.position.needsUpdate = true;
+  geo.attributes.normal.needsUpdate = true;
+  geo.attributes.color.needsUpdate = true;
+  geo.computeBoundingSphere();
+}
+function markDirtyRange(minX, maxX, minZ, maxZ) {
+  const c0x = clampI(((minX - 1) / W.CHUNK_CELLS) | 0, 0, W.CHUNKS - 1);
+  const c1x = clampI(((maxX + 1) / W.CHUNK_CELLS) | 0, 0, W.CHUNKS - 1);
+  const c0z = clampI(((minZ - 1) / W.CHUNK_CELLS) | 0, 0, W.CHUNKS - 1);
+  const c1z = clampI(((maxZ + 1) / W.CHUNK_CELLS) | 0, 0, W.CHUNKS - 1);
+  for (let cz = c0z; cz <= c1z; cz++) {
+    for (let cx = c0x; cx <= c1x; cx++) dirty.add(cz * W.CHUNKS + cx);
+  }
+}
+function flushDirty(limit = W.MAX_REBUILD) {
+  const cap = Math.min(Math.max(1, limit | 0), W.MAX_REBUILD);
+  let rebuilt = 0;
+  for (const cid of dirty) {
+    dirty.delete(cid);
+    if (st.chunks[cid]) { rebuildChunk(cid); rebuilt++; st.rebuiltTotal++; }
+    if (rebuilt >= cap) break;
+  }
+  return { rebuilt, remaining: dirty.size };
+}
+function scheduleFlush() {
+  if (st.pumpId || !dirty.size) return;
+  st.pumpId = requestAnimationFrame(() => {
+    st.pumpId = 0;
+    flushDirty(W.MAX_REBUILD);
+    if (dirty.size) scheduleFlush();
+  });
+}
+function gridBounds(x, z, r) {
+  return [
+    clampI(Math.floor((x - r + W.HALF) / W.CELL), 1, W.CORE_CELLS - 1),
+    clampI(Math.ceil((x + r + W.HALF) / W.CELL), 1, W.CORE_CELLS - 1),
+    clampI(Math.floor((z - r + W.HALF) / W.CELL), 1, W.CORE_CELLS - 1),
+    clampI(Math.ceil((z + r + W.HALF) / W.CELL), 1, W.CORE_CELLS - 1)
+  ];
+}
+function dig(x, z, radius, maxDepth, targetY = -Infinity) {
+  const [x0, x1, z0, z1] = gridBounds(x, z, radius);
+  const r2 = radius * radius, cellArea = W.CELL * W.CELL;
+  let vol = 0, cells = 0, minY = Infinity;
+  for (let gz = z0; gz <= z1; gz++) {
+    const dz = -W.HALF + gz * W.CELL - z;
+    for (let gx = x0; gx <= x1; gx++) {
+      const dx = -W.HALF + gx * W.CELL - x, d2 = dx * dx + dz * dz;
+      if (d2 >= r2) continue;
+      const gi = idx(gx, gz), w = 1 - d2 / r2, nextY = Math.max(-8, targetY, height[gi] - maxDepth * w);
+      const dh = height[gi] - nextY;
+      if (dh > 0) {
+        height[gi] = nextY; compaction[gi] *= (1 - 0.7 * w);
+        vol += dh * cellArea; cells++;
+      }
+      if (height[gi] < minY) minY = height[gi];
+    }
+  }
+  if (cells) { st.volDelta -= vol; markDirtyRange(x0, x1, z0, z1); scheduleFlush(); }
+  return { volume: vol, cells, minY, layer: sampleLayer(x, z) };
+}
+function deposit(x, z, radius, volume) {
+  if (volume <= 0) return { volume: 0, cells: 0, maxY: sampleHeight(x, z) };
+  const [x0, x1, z0, z1] = gridBounds(x, z, radius);
+  const r2 = radius * radius, hits = [];
+  let wSum = 0;
+  for (let gz = z0; gz <= z1; gz++) {
+    const dz = -W.HALF + gz * W.CELL - z;
+    for (let gx = x0; gx <= x1; gx++) {
+      const dx = -W.HALF + gx * W.CELL - x, d2 = dx * dx + dz * dz;
+      if (d2 >= r2) continue;
+      const w = 1 - d2 / r2;
+      hits.push(idx(gx, gz), w); wSum += w;
+    }
+  }
+  if (!wSum) return { volume: 0, cells: 0, maxY: sampleHeight(x, z) };
+  const scale = volume / (wSum * W.CELL * W.CELL);
+  let maxY = -Infinity;
+  for (let p = 0; p < hits.length; p += 2) {
+    const gi = hits[p], dh = hits[p + 1] * scale;
+    height[gi] = Math.min(8, height[gi] + dh);
+    compaction[gi] = Math.max(0, compaction[gi] - 0.5);
+    if (height[gi] > maxY) maxY = height[gi];
+  }
+  st.volDelta += volume;
+  markDirtyRange(x0, x1, z0, z1); scheduleFlush();
+  return { volume, cells: hits.length >> 1, maxY };
+}
+function compact(x, z, radius, strength = 0.25) {
+  const [x0, x1, z0, z1] = gridBounds(x, z, radius);
+  const r2 = radius * radius;
+  let sum = 0, cells = 0;
+  for (let gz = z0; gz <= z1; gz++) {
+    const dz = -W.HALF + gz * W.CELL - z;
+    for (let gx = x0; gx <= x1; gx++) {
+      const dx = -W.HALF + gx * W.CELL - x, d2 = dx * dx + dz * dz;
+      if (d2 >= r2) continue;
+      const gi = idx(gx, gz), w = 1 - d2 / r2;
+      const prev = compaction[gi], next = Math.min(1, prev + strength * w);
+      compaction[gi] = next;
+      height[gi] -= (next - prev) * 0.04;
+      sum += next; cells++;
+    }
+  }
+  if (cells) { markDirtyRange(x0, x1, z0, z1); scheduleFlush(); }
+  return { avgCompaction: cells ? sum / cells : 0, cells };
+}
+function makeOuterStrip(THREE, x0, x1, z0, z1) {
+  const sx = Math.round(x1 - x0), sz = Math.round(z1 - z0);
+  const geo = new THREE.PlaneGeometry(sx, sz, sx, sz);
+  geo.rotateX(-Math.PI / 2);
+  geo.translate((x0 + x1) * 0.5, 0, (z0 + z1) * 0.5);
+  const pos = geo.attributes.position, col = new Float32Array(pos.count * 3);
+  for (let i = 0; i < pos.count; i++) {
+    const wx = pos.getX(i), wz = pos.getZ(i), h = outerHeight(wx, wz);
+    pos.setY(i, h);
+    const c = cols.tmp.copy(cols.top).lerp(cols.green, Math.min(0.45, Math.max(0, h * 0.22)));
+    col[i * 3] = c.r; col[i * 3 + 1] = c.g; col[i * 3 + 2] = c.b;
+  }
+  geo.setAttribute('color', new THREE.BufferAttribute(col, 3));
+  geo.computeVertexNormals();
+  const m = new THREE.Mesh(geo, st.mat);
+  m.receiveShadow = true;
+  return m;
+}
+function createCoreChunks(THREE) {
+  const vCount = (W.CHUNK_CELLS + 1) * (W.CHUNK_CELLS + 1), indices = buildSharedIndices();
+  for (let cid = 0; cid < W.CHUNKS * W.CHUNKS; cid++) {
+    const geo = new THREE.BufferGeometry();
+    geo.setAttribute('position', new THREE.BufferAttribute(new Float32Array(vCount * 3), 3));
+    geo.setAttribute('normal', new THREE.BufferAttribute(new Float32Array(vCount * 3), 3));
+    geo.setAttribute('color', new THREE.BufferAttribute(new Float32Array(vCount * 3), 3));
+    geo.setIndex(new THREE.BufferAttribute(indices, 1));
+    const mesh = new THREE.Mesh(geo, st.mat);
+    mesh.name = `TERRAIN_CHUNK_${cid}`;
+    mesh.receiveShadow = true;
+    st.chunks[cid] = mesh;
+    st.group.add(mesh);
+    rebuildChunk(cid);
+  }
+}
+function seedShowcase() {
+  dig(7.5, -5.5, 4.2, 1.4, -1.2);
+  dig(7.5, -5.5, 3.0, 1.8, -2.7);
+  dig(7.5, -5.5, 1.9, 2.2, -4.4);
+  deposit(1.0, -8.4, 2.1, 7.5);
+  for (let x = -2.5; x <= 3.5; x += 1.5) compact(x, 5.2, 1.3, 0.85);
+}
+function init(THREE, scene) {
+  if (st.inited) return st.group;
+  initColors(THREE);
+  let gradMap = null;
+  for (const ch of [...scene.children]) {
+    if (ch.type === 'GridHelper' || ch.isLineSegments || (ch.isMesh && ch.geometry?.type === 'PlaneGeometry')) {
+      if (ch.material?.gradientMap && !gradMap) gradMap = ch.material.gradientMap;
+      scene.remove(ch);
+    }
+  }
+  st.mat = new THREE.MeshToonMaterial({ vertexColors: true, gradientMap: gradMap });
+  st.group = new THREE.Group();
+  st.group.name = 'WORLD_TERRAIN';
+  createCoreChunks(THREE);
+  const H = W.HALF, O = W.OUTER_HALF;
+  st.group.add(
+    makeOuterStrip(THREE, -O, O, -O, -H), makeOuterStrip(THREE, -O, O, H, O),
+    makeOuterStrip(THREE, -O, -H, -H, H), makeOuterStrip(THREE, H, O, -H, H)
+  );
+  scene.add(st.group);
+  st.inited = true;
+  seedShowcase();
+  return st.group;
+}
+function getStats() {
+  return { chunks: st.chunks.length, dirty: dirty.size, rebuiltTotal: st.rebuiltTotal, volDelta: st.volDelta };
+}
+window.EM.core.on('mode', (m) => {
+  if (m === 'Sandbox' && !st.inited && window.EM.scene) {
+    import('three').then((THREE) => init(THREE, window.EM.scene));
+  }
+});
+window.EM.world = { init, sampleHeight, sampleLayer, sampleCompaction, dig, deposit, compact, flushDirty, getStats };
+// ===== END REGION: world =====
+
+// ===== REGION: phys =====
+const P_CFG = {
+  FIXED: 1 / 60, MAX_SUB: 5, TURRET_Y: 1.0,
+  SHOULDER_R: 0.65, SHOULDER_Y: 0.95, SHOULDER_X: 0.25,
+  L1: 3.8, L2: 2.4, L3: 0.95, BUCKET_R: 0.45,
+  AABB_HALF: [1.45, 1.55, 2.35],
+  TRACK_PTS: [[-1.35, -2.2], [1.35, -2.2], [-1.35, 2.2], [1.35, 2.2], [-1.05, 0], [1.05, 0]]
+};
+P_CFG.R_MIN = Math.abs(P_CFG.L1 - P_CFG.L2) + 0.2;
+P_CFG.R_MAX = P_CFG.L1 + P_CFG.L2 - 0.05;
+const pState = {
+  acc: 0, hookDone: false,
+  pitch: 0, roll: 0, parts: null, lastIK: null,
+  contacts: {
+    grounded: false, supportY: 0, pitch: 0, roll: 0, slopeDeg: 0,
+    aabb: { min: [0, 0, 0], max: [0, 0, 0] }, trackPoints: [],
+    bucketSphere: { center: [0, 0, 0], radius: P_CFG.BUCKET_R, groundY: 0, depth: 0, touching: false, layer: 'topsoil', normal: [0, 1, 0] }
+  }
+};
+function clampP(v, lo, hi) { return v < lo ? lo : (v > hi ? hi : v); }
+function groundY(x, z) {
+  const w = window.EM.world;
+  if (!w || !w.sampleHeight) return 0;
+  try { return w.sampleHeight(x, z); } catch (_) { return 0; }
+}
+function groundNormal(x, z) {
+  const e = 0.25, nx = (groundY(x - e, z) - groundY(x + e, z)) / (2 * e);
+  const nz = (groundY(x, z - e) - groundY(x, z + e)) / (2 * e);
+  const inv = 1 / Math.hypot(nx, 1, nz);
+  return [nx * inv, inv, nz * inv];
+}
+function worldToRigLocal(rig, wx, wy, wz) {
+  if (!rig) return [wx, wy, wz];
+  const r = rig.root, v = r.position.clone().set(wx, wy, wz);
+  r.updateMatrixWorld(true);
+  r.worldToLocal(v);
+  return [v.x, v.y, v.z];
+}
+function rigLocalToWorld(rig, lx, ly, lz) {
+  if (!rig) return [lx, ly, lz];
+  const r = rig.root, v = r.position.clone().set(lx, ly, lz);
+  r.updateMatrixWorld(true);
+  r.localToWorld(v);
+  return [v.x, v.y, v.z];
+}
+function solveIK(target) {
+  const tx = Array.isArray(target) ? target[0] : target.x;
+  const ty = Array.isArray(target) ? target[1] : target.y;
+  const tz = Array.isArray(target) ? target[2] : target.z;
+  const rig = window.EM.machines.exc?.getRig?.() || null;
+  const [lx, ly, lz] = worldToRigLocal(rig, tx, ty, tz);
+  const swing = Math.atan2(-lx, -lz);
+  const r = Math.max(0.2, Math.hypot(lx, lz) - P_CFG.SHOULDER_R);
+  const h = ly - (P_CFG.TURRET_Y + P_CFG.SHOULDER_Y);
+  let wr = r - P_CFG.L3 * 0.35, wh = h + P_CFG.L3 * 0.85, clamped = false;
+  let d = Math.hypot(wr, wh);
+  if (d < P_CFG.R_MIN || d > P_CFG.R_MAX) {
+    const s = clampP(d, P_CFG.R_MIN, P_CFG.R_MAX) / (d || 1);
+    wr *= s; wh *= s; d = Math.hypot(wr, wh); clamped = true;
+  }
+  const L1 = P_CFG.L1, L2 = P_CFG.L2;
+  const cosE = clampP((d * d - L1 * L1 - L2 * L2) / (2 * L1 * L2), -1, 1);
+  const stick = clampP(-Math.acos(cosE), -2.35, -0.35);
+  const cosB = clampP((d * d + L1 * L1 - L2 * L2) / (2 * L1 * d), -1, 1);
+  const boom = clampP(Math.atan2(wh, wr) + Math.acos(cosB), -0.65, 1.25);
+  const bucket = clampP(-(boom + stick) - 1.15, -2.1, 0.8);
+  const a2 = boom + stick, a3 = a2 + bucket;
+  const tr = P_CFG.SHOULDER_R + L1 * Math.cos(boom) + L2 * Math.cos(a2) + P_CFG.L3 * Math.cos(a3);
+  const tyL = P_CFG.TURRET_Y + P_CFG.SHOULDER_Y + L1 * Math.sin(boom) + L2 * Math.sin(a2) + P_CFG.L3 * Math.sin(a3);
+  const sS = Math.sin(swing), cS = Math.cos(swing);
+  const [wx, wy, wz] = rigLocalToWorld(rig, -sS * tr, tyL, -cS * tr);
+  pState.lastIK = { boom, stick, bucket, swing, clamped, tip: { x: wx, y: wy, z: wz } };
+  return pState.lastIK;
+}
+function ensureParts(turret) {
+  if (pState.parts && pState.parts.turret === turret) return pState.parts;
+  pState.parts = {
+    turret, boom: turret.getObjectByName('EXC_BOOM'),
+    stick: turret.getObjectByName('EXC_STICK'), bucket: turret.getObjectByName('EXC_BUCKET')
+  };
+  return pState.parts;
+}
+function applyArmPose(turret, ik) {
+  const parts = ensureParts(turret);
+  if (!parts.boom || !parts.stick || !parts.bucket) return [0.25, 0.55, -3.95];
+  const sr = P_CFG.SHOULDER_R, sy = P_CFG.SHOULDER_Y, sx = P_CFG.SHOULDER_X;
+  const a1 = ik.boom, a2 = a1 + ik.stick, a3 = a2 + ik.bucket;
+  const er = sr + P_CFG.L1 * Math.cos(a1), ey = sy + P_CFG.L1 * Math.sin(a1);
+  const wr = er + P_CFG.L2 * Math.cos(a2), wy = ey + P_CFG.L2 * Math.sin(a2);
+  const tr = wr + P_CFG.L3 * Math.cos(a3), ty = wy + P_CFG.L3 * Math.sin(a3);
+  parts.boom.position.set(sx, (sy + ey) * 0.5, -(sr + er) * 0.5);
+  parts.boom.rotation.set(a1, 0, 0);
+  parts.stick.position.set(sx, (ey + wy) * 0.5, -(er + wr) * 0.5);
+  parts.stick.rotation.set(a2 - Math.PI * 0.5, 0, 0);
+  parts.bucket.position.set(sx, (wy + ty) * 0.5, -(wr + tr) * 0.5);
+  parts.bucket.rotation.set(a3, 0, 0);
+  return [sx, ty, -tr];
+}
+function groundRig(rig) {
+  const root = rig.root;
+  root.position.x = clampP(root.position.x, -61, 61);
+  root.position.z = clampP(root.position.z, -61, 61);
+  const yaw = root.rotation.y, cY = Math.cos(yaw), sY = Math.sin(yaw);
+  const samples = P_CFG.TRACK_PTS.map(([lx, lz]) => {
+    const wx = root.position.x + lx * cY + lz * sY;
+    const wz = root.position.z - lx * sY + lz * cY;
+    return [lx, lz, wx, wz, groundY(wx, wz)];
+  });
+  const hF = (samples[0][4] + samples[1][4]) * 0.5, hB = (samples[2][4] + samples[3][4]) * 0.5;
+  const hL = (samples[0][4] + samples[2][4] + samples[4][4]) / 3;
+  const hR = (samples[1][4] + samples[3][4] + samples[5][4]) / 3;
+  const tPitch = clampP(Math.atan2(hF - hB, 4.4), -0.45, 0.45);
+  const tRoll = clampP(Math.atan2(hL - hR, 2.5), -0.35, 0.35);
+  pState.pitch += (tPitch - pState.pitch) * 0.3;
+  pState.roll += (tRoll - pState.roll) * 0.3;
+  root.rotation.order = 'YXZ';
+  root.rotation.x = pState.pitch;
+  root.rotation.z = pState.roll;
+  let supportY = -Infinity;
+  const sP = Math.sin(pState.pitch), sR = Math.sin(pState.roll);
+  for (const [lx, lz, , , hy] of samples) {
+    const dy = -lz * sP + lx * sR;
+    if (hy - dy > supportY) supportY = hy - dy;
+  }
+  root.position.y = supportY;
+  return { samples, supportY };
+}
+function updateContacts(rig, gInfo, localTip) {
+  const r = rig.root, c = pState.contacts, H = P_CFG.AABB_HALF;
+  r.updateMatrixWorld(true);
+  const tipW = r.position.clone().set(...localTip);
+  rig.turret.localToWorld(tipW);
+  const gTip = groundY(tipW.x, tipW.z), depth = gTip - (tipW.y - P_CFG.BUCKET_R);
+  c.grounded = true;
+  c.supportY = gInfo.supportY;
+  c.pitch = pState.pitch; c.roll = pState.roll;
+  c.slopeDeg = Math.hypot(pState.pitch, pState.roll) * (180 / Math.PI);
+  c.aabb.min = [r.position.x - H[0], r.position.y, r.position.z - H[2]];
+  c.aabb.max = [r.position.x + H[0], r.position.y + H[1] * 2, r.position.z + H[2]];
+  c.trackPoints = gInfo.samples.map(([lx, lz, wx, wz, hy]) => ({ lx, lz, wx, wz, groundY: hy }));
+  c.bucketSphere = {
+    center: [tipW.x, tipW.y, tipW.z], radius: P_CFG.BUCKET_R, groundY: gTip, depth,
+    touching: depth >= -0.08, layer: window.EM.world?.sampleLayer ? window.EM.world.sampleLayer(tipW.x, tipW.z) : 'topsoil',
+    normal: groundNormal(tipW.x, tipW.z)
+  };
+}
+function fixedTick() {
+  const rig = window.EM.machines.exc?.getRig?.();
+  if (!rig) return;
+  const gInfo = groundRig(rig);
+  const r = rig.root;
+  const ik = pState.lastIK || solveIK({ x: r.position.x, y: groundY(r.position.x, r.position.z) + 0.42, z: r.position.z - 4.7 });
+  const localTip = applyArmPose(rig.turret, ik);
+  updateContacts(rig, gInfo, localTip);
+}
+function step(dt) {
+  const st = window.EM.core?.state || { paused: false, mode: 'Sandbox', timeScale: 1 };
+  if (st.paused) return 0;
+  const scale = st.mode === 'Sandbox' ? st.timeScale : 1;
+  pState.acc += Math.min(0.05, Math.max(0, dt || 0)) * scale;
+  let sub = 0;
+  while (pState.acc >= P_CFG.FIXED && sub < P_CFG.MAX_SUB) {
+    fixedTick();
+    pState.acc -= P_CFG.FIXED;
+    sub++;
+  }
+  if (pState.acc >= P_CFG.FIXED) pState.acc %= P_CFG.FIXED;
+  return sub;
+}
+function hookCoreLoop() {
+  if (pState.hookDone || !window.EM.core?.startLoop) return;
+  pState.hookDone = true;
+  const orig = window.EM.core.startLoop;
+  window.EM.core.startLoop = function (onFixed, onRender) {
+    return orig(onFixed, (dt) => { step(dt); onRender(dt); });
+  };
+}
+hookCoreLoop();
+window.EM.phys = { step, solveIK, groundY, getContacts: () => pState.contacts, contacts: pState.contacts };
+// ===== END REGION: phys =====
+
+// ===== REGION: mach-exc =====
+const EXC_CFG = {
+  CAP: 1.0, DIG_YAW: 0, DUMP_YAW: -0.85, BF_A: -0.75, BF_B: -0.15,
+  CTRL_KEYS: ['KeyW', 'KeyS', 'KeyA', 'KeyD', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'Space', 'Enter'],
+  STAGE_ZH: { IDLE: '待命', DIG_LOWER: '挖·下斗', DIG_CURL: '挖·收斗', SWING_DUMP: '装·回转', DUMP: '装·卸土', BACKFILL: '回填平整' }
+};
+const excSt = {
+  rig: null, ctrlMode: 'AI', stage: 'IDLE', stageT: 0, pulseT: 0, hudT: 0,
+  loadM3: 0, scoops: 0, totalDug: 0, totalDumped: 0, phasePct: 0,
+  reach: 4.5, yOff: 0.65
+};
+function makeBox(THREE, name, size, pos, mat) {
+  const m = new THREE.Mesh(new THREE.BoxGeometry(...size), mat);
+  m.name = name; m.position.set(...pos);
+  m.castShadow = true; m.receiveShadow = true;
+  return m;
+}
+function createExcavator(THREE, mats) {
+  const root = new THREE.Group();
+  root.name = 'EXC_ROOT';
+  root.add(makeBox(THREE, 'EXC_TRACK_L', [0.6, 0.75, 4.4], [-1.05, 0.375, 0], mats.rust));
+  root.add(makeBox(THREE, 'EXC_TRACK_R', [0.6, 0.75, 4.4], [1.05, 0.375, 0], mats.rust));
+  root.add(makeBox(THREE, 'EXC_BASE', [1.8, 0.4, 2.2], [0, 0.65, 0], mats.iron));
+  const turret = new THREE.Group();
+  turret.name = 'EXC_TURRET'; turret.position.set(0, 1.0, 0);
+  turret.add(makeBox(THREE, 'EXC_HOUSE', [2.5, 1.25, 2.8], [0, 0.65, 0.25], mats.body));
+  turret.add(makeBox(THREE, 'EXC_COUNTERWEIGHT', [2.5, 1.05, 0.8], [0, 0.6, 1.75], mats.bodyDk));
+  turret.add(makeBox(THREE, 'EXC_CAB', [0.95, 1.45, 1.5], [-0.72, 1.05, -0.35], mats.glass));
+  const boom = makeBox(THREE, 'EXC_BOOM', [0.45, 0.55, 3.8], [0.25, 1.7, -1.7], mats.body);
+  const stick = makeBox(THREE, 'EXC_STICK', [0.36, 2.4, 0.42], [0.25, 1.75, -3.55], mats.bodyDk);
+  const bucket = makeBox(THREE, 'EXC_BUCKET', [1.1, 0.75, 0.95], [0.25, 0.55, -3.95], mats.rust);
+  const load = makeBox(THREE, 'EXC_LOAD', [0.88, 0.45, 0.72], [0, 0.26, 0], mats.dirt);
+  load.visible = false;
+  bucket.add(load);
+  turret.add(boom, stick, bucket);
+  root.add(turret);
+  return { root, turret, load };
+}
+function normAngle(a) {
+  while (a > Math.PI) a -= Math.PI * 2;
+  while (a < -Math.PI) a += Math.PI * 2;
+  return a;
+}
+function slewToward(targetYaw, speed, dt) {
+  const err = normAngle(targetYaw - excSt.rig.turret.rotation.y);
+  const step = Math.sign(err) * Math.min(Math.abs(err), speed * dt);
+  excSt.rig.turret.rotation.y += step;
+  return err - step;
+}
+function aimAndSolve(reach, yOff) {
+  const phys = window.EM.phys, r = excSt.rig.root;
+  const yaw = r.rotation.y + excSt.rig.turret.rotation.y;
+  const tx = r.position.x - Math.sin(yaw) * reach;
+  const tz = r.position.z - Math.cos(yaw) * reach;
+  const ty = phys.groundY(tx, tz) + yOff;
+  return phys.solveIK({ x: tx, y: ty, z: tz });
+}
+function setStage(next) {
+  excSt.stage = next; excSt.stageT = 0; excSt.pulseT = 0;
+}
+function tryDigAtBucket(depth) {
+  const bs = window.EM.phys.contacts.bucketSphere;
+  if (!bs.touching || excSt.loadM3 >= EXC_CFG.CAP) return 0;
+  const res = window.EM.world.dig(bs.center[0], bs.center[2], 1.15, depth);
+  const take = Math.min(res.volume, EXC_CFG.CAP - excSt.loadM3);
+  excSt.loadM3 += take; excSt.totalDug += take;
+  return take;
+}
+function tryDumpAtBucket(amount) {
+  if (excSt.loadM3 <= 0.001) return 0;
+  const bs = window.EM.phys.contacts.bucketSphere;
+  const give = Math.min(excSt.loadM3, amount);
+  window.EM.world.deposit(bs.center[0], bs.center[2], 1.3, give);
+  excSt.loadM3 -= give; excSt.totalDumped += give;
+  excSt.phasePct = Math.min(100, Math.round(excSt.totalDumped * 6));
+  return give;
+}
+function stepAI(dt) {
+  const bs = window.EM.phys.contacts.bucketSphere;
+  excSt.stageT += dt; excSt.pulseT += dt;
+  if (excSt.stage === 'IDLE') {
+    aimAndSolve(4.5, 0.85);
+    if (excSt.stageT >= 0.3) setStage('DIG_LOWER');
+  } else if (excSt.stage === 'DIG_LOWER') {
+    const err = slewToward(EXC_CFG.DIG_YAW, 1.35, dt);
+    aimAndSolve(4.8, -0.35);
+    if (Math.abs(err) < 0.08 && (bs.touching || excSt.stageT > 1.8)) setStage('DIG_CURL');
+  } else if (excSt.stage === 'DIG_CURL') {
+    const p = Math.min(1, excSt.stageT / 1.3);
+    aimAndSolve(4.8 - 1.2 * p, -0.38);
+    if (excSt.pulseT >= 0.1) { excSt.pulseT = 0; tryDigAtBucket(0.11); }
+    if (excSt.loadM3 >= EXC_CFG.CAP * 0.9 || excSt.stageT >= 1.5) setStage('SWING_DUMP');
+  } else if (excSt.stage === 'SWING_DUMP') {
+    aimAndSolve(4.35, 1.55);
+    if (Math.abs(slewToward(EXC_CFG.DUMP_YAW, 1.35, dt)) < 0.06) setStage('DUMP');
+  } else if (excSt.stage === 'DUMP') {
+    aimAndSolve(4.35, 0.75);
+    if (excSt.pulseT >= 0.08) { excSt.pulseT = 0; tryDumpAtBucket(0.28); }
+    if (excSt.loadM3 <= 0.01 && excSt.stageT >= 0.45) {
+      excSt.scoops++;
+      setStage(excSt.scoops < 2 ? 'DIG_LOWER' : 'BACKFILL');
+    }
+  } else if (excSt.stage === 'BACKFILL') {
+    const p = Math.min(1, excSt.stageT / 2.2);
+    slewToward(EXC_CFG.BF_A + (EXC_CFG.BF_B - EXC_CFG.BF_A) * p, 1.4, dt);
+    aimAndSolve(4.3, -0.22);
+    if (bs.touching && excSt.pulseT >= 0.12) {
+      excSt.pulseT = 0;
+      const d = window.EM.world.dig(bs.center[0], bs.center[2], 1.1, 0.04);
+      if (d.volume > 0) window.EM.world.deposit(bs.center[0], bs.center[2] - 0.6, 1.2, d.volume);
+      window.EM.world.compact(bs.center[0], bs.center[2], 1.25, 0.45);
+    }
+    if (excSt.stageT >= 2.2) { excSt.scoops = 0; setStage('IDLE'); }
+  }
+}
+function stepPlayer(dt, input) {
+  const r = excSt.rig.root, mul = input.ShiftLeft ? 0.35 : 1;
+  const drive = (input.KeyW ? 1 : 0) - (input.KeyS ? 1 : 0);
+  if (drive) {
+    r.position.x -= Math.sin(r.rotation.y) * drive * 2.6 * mul * dt;
+    r.position.z -= Math.cos(r.rotation.y) * drive * 2.6 * mul * dt;
+  }
+  const turn = (input.KeyA ? 1 : 0) - (input.KeyD ? 1 : 0);
+  if (turn) excSt.rig.turret.rotation.y += turn * 1.25 * mul * dt;
+  const dReach = (input.ArrowUp ? 1 : 0) - (input.ArrowDown ? 1 : 0);
+  const dAlt = (input.ArrowRight ? 1 : 0) - (input.ArrowLeft ? 1 : 0);
+  excSt.reach = Math.min(5.8, Math.max(2.6, excSt.reach + dReach * 2.0 * mul * dt));
+  excSt.yOff = Math.min(2.2, Math.max(-2.0, excSt.yOff + dAlt * 1.8 * mul * dt));
+  aimAndSolve(excSt.reach, excSt.yOff);
+  excSt.pulseT += dt;
+  if ((input.Space || input.Enter) && excSt.pulseT >= 0.1) {
+    excSt.pulseT = 0;
+    const bs = window.EM.phys.contacts.bucketSphere;
+    if (bs.touching && excSt.loadM3 < EXC_CFG.CAP) tryDigAtBucket(0.14);
+    else if (excSt.loadM3 > 0.02) tryDumpAtBucket(0.35);
+    else if (bs.touching) window.EM.world.compact(bs.center[0], bs.center[2], 1.2, 0.35);
+  }
+}
+function syncHud(force) {
+  if (excSt.rig?.load) {
+    const ratio = excSt.loadM3 / EXC_CFG.CAP;
+    excSt.rig.load.visible = ratio > 0.02;
+    excSt.rig.load.scale.y = Math.max(0.15, ratio);
+  }
+  if (!force && excSt.hudT < 0.15) return;
+  excSt.hudT = 0;
+  const elM = document.getElementById('hud-mach'), elP = document.getElementById('hud-phase');
+  const elMode = document.getElementById('hud-mode'), elBtn = document.getElementById('btn-takeover');
+  const elHint = document.getElementById('hud-hint');
+  const stLabel = excSt.ctrlMode === 'AI' ? EXC_CFG.STAGE_ZH[excSt.stage] : '玩家操控';
+  if (elM) elM.textContent = `挖掘机 · ${stLabel} · ${excSt.loadM3.toFixed(2)}m3`;
+  if (elP) elP.textContent = `P0 场地清理 ${excSt.phasePct}%`;
+  if (elMode) elMode.textContent = excSt.ctrlMode === 'AI' ? `沙盘态 · ${window.EM.core.state.timeScale}x` : '操作态 · 玩家';
+  if (elBtn) elBtn.textContent = excSt.ctrlMode === 'AI' ? '接管' : '交回 AI';
+  if (elHint) elHint.textContent = excSt.ctrlMode === 'AI'
+    ? 'AI 演示三工序 · 按 WASD/方向键/点接管 切入玩家控制 · 滚轮缩放'
+    : 'W/S 行走 A/D 回转 ↑↓ 臂距 ←→ 高度 空格 挖/卸 Esc 退回 AI';
+}
+function toggleControl(nextMode) {
+  excSt.ctrlMode = nextMode || (excSt.ctrlMode === 'AI' ? 'PLAYER' : 'AI');
+  setStage('IDLE');
+  window.EM.core.setMode(excSt.ctrlMode === 'AI' ? 'Sandbox' : 'Operating');
+  syncHud(true);
+}
+function updateExcavator(dt, input) {
+  if (!excSt.rig) return;
+  excSt.hudT += dt;
+  if (excSt.ctrlMode === 'AI' && EXC_CFG.CTRL_KEYS.some((k) => input[k])) toggleControl('PLAYER');
+  else if (excSt.ctrlMode === 'PLAYER' && input.Escape) toggleControl('AI');
+  if (excSt.ctrlMode === 'AI') stepAI(dt);
+  else stepPlayer(dt, input);
+  syncHud(false);
+}
+window.EM.machines.exc = {
+  create(THREE, mats) { excSt.rig = createExcavator(THREE, mats); return excSt.rig.root; },
+  update: updateExcavator,
+  getRig() { return excSt.rig; },
+  toggleControl,
+  getState() { return { ctrlMode: excSt.ctrlMode, stage: excSt.stage, loadM3: excSt.loadM3, phasePct: excSt.phasePct }; },
+  dig(depth = 0.12) { return tryDigAtBucket(depth); },
+  score() { throw new Error('TODO: R-SCORE-01'); },
+  aiStep: stepAI
+};
+// ===== END REGION: mach-exc =====
+
+// ===== REGION: mach-loa =====
+window.EM.machines.loa = { create() { throw new Error('TODO: R-MACH-LOA-01'); } };
+// ===== END REGION: mach-loa =====
+
+// ===== REGION: mach-drl =====
+window.EM.machines.drl = { create() { throw new Error('TODO: R-MACH-DRL-01'); } };
+// ===== END REGION: mach-drl =====
+
+// ===== REGION: mach-gar =====
+window.EM.machines.gar = { create() { throw new Error('TODO: R-MACH-GAR-01'); } };
+// ===== END REGION: mach-gar =====
+
+// ===== REGION: mach-rol =====
+window.EM.machines.rol = { create() { throw new Error('TODO: R-MACH-ROL-01'); } };
+// ===== END REGION: mach-rol =====
+
+// ===== REGION: mach-crn =====
+window.EM.machines.crn = { create() { throw new Error('TODO: R-MACH-CRN-01'); } };
+// ===== END REGION: mach-crn =====
+
+// ===== REGION: labs =====
+window.EM.labs = { open() { throw new Error('TODO: R-EDU-03'); } };
+// ===== END REGION: labs =====
+
+// ===== REGION: ai =====
+window.EM.ai = { step() { throw new Error('TODO: R-AI-01'); } };
+// ===== END REGION: ai =====
+
+// ===== REGION: render =====
+window.EM.render = { setMode() { throw new Error('TODO: R-VIS-01'); } };
+// ===== END REGION: render =====
+
+// ===== REGION: ui =====
+window.EM.ui = {
+  openInspector() { throw new Error('TODO: R-INSP-01'); },
+  openCards() { throw new Error('TODO: R-UI-08'); }
+};
+// ===== END REGION: ui =====
+
+// ===== REGION: boot =====
+const keys = {};
+let camDist = 31;
+function showError(msg) {
+  console.error(msg);
+  const el = document.getElementById('err-banner');
+  if (el) { el.textContent = String(msg); el.style.display = 'block'; }
+}
+function showToast(msg) {
+  const el = document.getElementById('hud-toast');
+  if (!el) return;
+  el.textContent = msg;
+  el.style.display = 'block';
+  clearTimeout(showToast.t);
+  showToast.t = setTimeout(() => { el.style.display = 'none'; }, 2400);
+}
+async function importThreeWithTimeout(ms) {
+  return Promise.race([
+    import('three'),
+    new Promise((_, rej) => setTimeout(() => rej(new Error('three load timeout')), ms))
+  ]);
+}
+async function loadThree() {
+  if (navigator.onLine === false) throw new Error('offline');
+  try { return await importThreeWithTimeout(5000); }
+  catch (_) { return await importThreeWithTimeout(5000); }
+}
+function setupScene(THREE) {
+  const { PALETTE, SANDBOX_CFG, createMaterials } = window.EM.look;
+  const canvas = document.getElementById('stage');
+  const renderer = new THREE.WebGLRenderer({ canvas, antialias: true });
+  renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+  renderer.setSize(window.innerWidth, window.innerHeight);
+  renderer.shadowMap.enabled = true;
+  renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+  const scene = new THREE.Scene();
+  scene.background = new THREE.Color(PALETTE.SKY_WARM);
+  scene.fog = new THREE.Fog(PALETTE.SKY_WARM, SANDBOX_CFG.fogNear, SANDBOX_CFG.fogFar);
+  const camera = new THREE.PerspectiveCamera(SANDBOX_CFG.fov, window.innerWidth / window.innerHeight, 0.5, 600);
+  camera.position.set(16, 18, 20);
+  camera.lookAt(0, 1.4, 0);
+  const sun = new THREE.DirectionalLight(PALETTE.SKY_WARM, SANDBOX_CFG.sunInt);
+  sun.position.set(-18, 28, 16);
+  sun.castShadow = true;
+  sun.shadow.mapSize.set(1024, 1024);
+  sun.shadow.bias = -0.002;
+  Object.assign(sun.shadow.camera, { left: -12, right: 12, top: 12, bottom: -12 });
+  const hemi = new THREE.HemisphereLight(PALETTE.SKY_WARM, PALETTE.DIRT_WET, SANDBOX_CFG.hemiInt);
+  scene.add(sun, hemi);
+  const mats = createMaterials(THREE);
+  const ground = new THREE.Mesh(new THREE.PlaneGeometry(40, 40), mats.dirt);
+  ground.rotation.x = -Math.PI / 2;
+  ground.receiveShadow = true;
+  scene.add(ground, new THREE.GridHelper(40, 20, PALETTE.RUST, PALETTE.DIRT_WET));
+  scene.add(window.EM.machines.exc.create(THREE, mats));
+  return { renderer, scene, camera };
+}
+function bindEvents(renderer, camera) {
+  window.addEventListener('keydown', (e) => { keys[e.code] = true; });
+  window.addEventListener('keyup', (e) => { keys[e.code] = false; });
+  window.addEventListener('resize', () => {
+    camera.aspect = window.innerWidth / window.innerHeight;
+    camera.updateProjectionMatrix();
+    renderer.setSize(window.innerWidth, window.innerHeight);
+  });
+  window.addEventListener('wheel', (e) => { camDist = Math.min(400, Math.max(8, camDist * (1 + e.deltaY * 0.001))); }, { passive: true });
+  document.getElementById('btn-takeover').onclick = () => window.EM.machines.exc.toggleControl();
+  document.getElementById('btn-cards').onclick = () => {
+    try { window.EM.ui.openCards(); } catch (e) { showToast(e.message); }
+  };
+}
+async function main() {
+  window.addEventListener('error', (e) => showError(e.message || e.error));
+  window.addEventListener('unhandledrejection', (e) => showError(e.reason));
+  window.EM.look.applyHudSkin();
+  const data = window.EM.core.loadData();
+  document.getElementById('hud-title').textContent = data.strings.zh.title;
+  document.getElementById('hud-phase').textContent = `${data.phases[0].id} ${data.phases[0].nameZh} 0%`;
+  let THREE;
+  try { THREE = await loadThree(); }
+  catch (_) { showError(data.strings.zh.offline); return; }
+  const { renderer, scene, camera } = setupScene(THREE);
+  window.EM.scene = scene;
+  bindEvents(renderer, camera);
+  window.EM.core.setMode('Sandbox');
+  window.EM.core.startLoop(
+    (dt) => window.EM.machines.exc.update(dt, keys),
+    () => {
+      const p = window.EM.machines.exc.getRig()?.root.position;
+      if (p) { const k = camDist / 31.3; camera.position.set(p.x + 16 * k, p.y + 18 * k, p.z + 20 * k); camera.lookAt(p.x, p.y + 1.4, p.z); }
+      renderer.render(scene, camera);
+    }
+  );
+}
+main();
+// ===== END REGION: boot =====
+</script>
+</body>
+</html>
