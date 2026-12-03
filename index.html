@@ -1,0 +1,208 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="description" content="工程机械·超市建造交互式科普模拟：挖掘机、装载机、旋挖钻机、压缩垃圾车、压路机与全地面起重机协同施工。">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="工程机械">
+<meta property="og:type" content="website">
+<meta property="og:title" content="工程机械：超市建造 · 3D 科普工地">
+<meta property="og:description" content="手机扫码直接驾驶 6 大工程机械建造大型超市，自带萌娃启蒙双龄知识卡与 3D 拆解图鉴！">
+<meta property="og:image" content="./icon-512.png">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="icon" type="image/png" sizes="192x192" href="./icon-192.png">
+<link rel="apple-touch-icon" sizes="180x180" href="./apple-touch-icon.png">
+<title>工程机械：超市建造</title>
+<style>
+:root{--fs-sm:12px;--fs-md:14px;--fs-lg:18px;--sp:8px;--radius:6px;--sat:env(safe-area-inset-top, 0px);--sar:env(safe-area-inset-right, 0px);--sab:env(safe-area-inset-bottom, 0px);--sal:env(safe-area-inset-left, 0px)}
+*{box-sizing:border-box;margin:0;padding:0}
+html,body{width:100%;height:100%;height:100dvh;overflow:hidden;background:var(--ui-ink);font:var(--fs-md)/1.4 ui-monospace,SFMono-Regular,Menlo,monospace;color:var(--ui-text)}
+#stage{position:fixed;inset:0;width:100vw;height:100vh;height:100dvh;display:block;touch-action:none}
+.hud-panel{position:fixed;background:var(--ui-plate);border:2px solid var(--iron);border-radius:var(--radius);color:var(--ui-text);box-shadow:0 4px 12px var(--ui-ink-65)}
+.rivet{display:none}
+.hazard{height:6px;width:100%;background:repeating-linear-gradient(-45deg,var(--yellow) 0 6px,var(--ui-ink) 6px 12px)}
+#hud-left .hazard,#card-modal .hazard,#lab-modal .hazard,#insp-modal .hazard,#hud-phase-pop .hazard{display:none}
+#hud-top{top:10px;left:12px;right:12px;z-index:10}
+.top-inner{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:5px 12px;flex-wrap:wrap}
+#hud-title{font-weight:900;font-size:var(--fs-lg);letter-spacing:1px;transform:skewX(-2deg);background:linear-gradient(180deg,var(--yellow-lt),var(--yellow));-webkit-background-clip:text;color:transparent;-webkit-text-stroke:1px var(--ink-brown);filter:drop-shadow(2px 2px 0 var(--ink-brown))}
+.hud-group{display:flex;align-items:center;gap:var(--sp);flex-wrap:wrap}
+.hud-readout{background:none;border:0;color:var(--ui-text);padding:3px 8px;font-size:var(--fs-md)}
+.hud-panel.hud-readout{background:var(--ui-plate);border:2px solid var(--iron)}
+#hud-phase{font-weight:700;color:var(--yellow-lt);font-variant-numeric:tabular-nums}
+#hud-timeline{display:grid;grid-template-columns:repeat(8,1fr);gap:4px;padding:0 12px 5px}
+.tl-seg{position:relative;height:15px;background:var(--ui-ink-65);border:1px solid var(--iron);color:var(--ui-text);font:700 10px/13px monospace;text-align:center;cursor:pointer;overflow:hidden;padding:0}
+.tl-seg.is-done{background:var(--green);color:var(--ui-ink);border-color:var(--yellow-dk)}
+.tl-seg.is-cur{border-color:var(--yellow-lt)}
+.tl-fill{position:absolute;left:0;top:0;bottom:0;background:var(--yellow);opacity:.72;pointer-events:none}
+.tl-lbl{position:relative;z-index:1}
+@keyframes em-blink{50%{opacity:.25}}
+#hud-timer{font-weight:700;font-variant-numeric:tabular-nums;display:none}
+#hud-timer.warn{color:var(--ui-warn)}
+#hud-timer.crit{color:var(--ui-warn);animation:em-blink .7s step-start infinite}
+#hud-left{top:96px;left:12px;width:248px;z-index:10}
+#hud-tools{top:96px!important}
+.left-inner{padding:10px 12px;display:flex;flex-direction:column;gap:var(--sp)}
+.hud-btn{border-radius:var(--radius);background:var(--ui-ink-65);border:1.5px solid var(--iron);box-shadow:none;color:var(--ui-text);font-weight:700;font-size:var(--fs-md);padding:5px 11px;cursor:pointer;transition:transform .12s,background .15s,border-color .15s,opacity .15s}
+.hud-btn:hover{border-color:var(--yellow)}
+.hud-btn:focus-visible{outline:2px solid var(--yellow-lt);outline-offset:2px}
+.hud-btn.is-on{border-color:var(--yellow);color:var(--yellow-lt)}
+.hud-btn.is-off{background:var(--ui-plate);color:var(--ui-text);border-color:var(--iron);opacity:.66}
+#btn-takeover,.cm-next,#cm-next,#res-again{background:linear-gradient(180deg,var(--yellow-lt),var(--ui-warn));border:2px solid var(--ink-brown);box-shadow:inset 0 -2px 0 var(--ink-brown);color:var(--ink-brown)}
+#hud-tools .hud-btn,#hud-cam .hud-btn{font-size:11px!important;padding:3px 6px}
+.hud-btn:active{transform:translateY(1px)}
+#card-modal,#lab-modal,#insp-modal{box-shadow:0 0 0 100vmax rgba(0,0,0,.65)}
+body:has(#insp-modal[style*="block"]) #hud-tools{opacity:0!important;pointer-events:none}
+body:has(#card-modal[style*="block"],#lab-modal[style*="block"],#hud-result[style*="flex"]) #hud-tools,body:has(#card-modal[style*="block"],#lab-modal[style*="block"],#insp-modal[style*="block"],#hud-result[style*="flex"]) #hud-cam{opacity:.3;pointer-events:none}
+#hud-result .res-card{width:min(620px,94vw)!important}
+#hud-result .res-grid{grid-template-columns:repeat(3,minmax(150px,1fr))!important}
+#hud-result .res-grid .hud-readout{min-width:150px;white-space:nowrap;font-variant-numeric:tabular-nums;background:var(--ui-ink-65);border:1px solid var(--iron);border-radius:4px;padding:6px 8px}
+#hud-hint{left:12px;bottom:12px;padding:6px 12px;z-index:10;white-space:nowrap}
+#hud-toast{right:12px;bottom:12px;padding:8px 14px;z-index:10;display:none}
+#hud-gain{position:fixed;left:50%;bottom:86px;transform:translateX(-50%);padding:6px 14px;font-weight:900;font-size:16px;color:var(--yellow-lt);background:var(--ui-ink-65);border:2px solid var(--yellow);border-radius:var(--radius);z-index:48;pointer-events:none;display:none}
+@keyframes gainPop{0%{opacity:0;transform:translate(-50%,10px) scale(.92)}18%{opacity:1;transform:translate(-50%,0) scale(1)}100%{opacity:0;transform:translate(-50%,-28px) scale(1.04)}}
+#hud-gain.pop{display:block;animation:gainPop 1.35s ease-out forwards}
+@media (prefers-reduced-motion:reduce){.hud-btn{transition:none}#hud-gain.pop{animation:none}}
+#hud-phase-banner{position:fixed;top:96px;left:12px;z-index:52;padding:8px 14px;border:1px solid var(--iron);border-left:4px solid var(--yellow);border-radius:var(--radius);background:var(--ui-plate);color:var(--yellow-lt);font-weight:700;font-size:13px;box-shadow:0 6px 18px var(--ui-ink-65);transform:translateX(-120%);opacity:0;transition:transform .28s ease,opacity .28s ease;pointer-events:none;white-space:nowrap}
+#hud-phase-banner.show{transform:translateX(0);opacity:1}
+#err-banner{position:fixed;inset:auto 24px 56px 24px;padding:14px 18px;background:var(--ui-ink);color:var(--ui-text);border:3px solid var(--ui-warn);z-index:99;display:none;font-size:15px}
+@media (max-width:960px){
+  #hud-top .top-inner{padding:4px 8px;gap:6px}
+  #hud-title{font-size:15px}
+  #hud-top .hud-readout{font-size:11px;padding:2px 5px}
+  #hud-timeline{padding:0 8px 4px;gap:3px}
+  .tl-seg{font-size:9px;height:14px;line-height:12px}
+  #hud-left{width:204px}
+  .left-inner{padding:8px 9px;gap:6px}
+  #hud-left .hud-readout{font-size:12px;padding:2px 4px}
+  #hud-left .hud-btn{font-size:12px;padding:4px 8px}
+  #hud-tools{max-width:300px!important;padding:4px 6px!important;gap:3px!important}
+  #hud-phase-banner{font-size:12px;padding:6px 10px}
+  #hud-hint{max-width:calc(100vw - 144px);overflow:hidden;text-overflow:ellipsis;font-size:11px}
+}
+#hud-mob-tools-btn{display:none;align-items:center;justify-content:center;padding:3px 8px;min-width:34px;min-height:28px;font-size:13px}
+#hud-mob-pad{position:fixed;inset:0;z-index:36;display:none;pointer-events:none}
+#hud-mob-joy{position:fixed;left:calc(16px + var(--sal));bottom:calc(14px + var(--sab));width:112px;height:112px;border-radius:50%;background:var(--ui-ink-65);border:2px solid var(--steel);box-shadow:0 6px 20px var(--ui-ink-65);pointer-events:auto;touch-action:none;display:flex;align-items:center;justify-content:center;user-select:none;-webkit-user-select:none}
+#hud-mob-joy.is-active{border-color:var(--yellow)}
+.mob-joy-cross{position:absolute;inset:14px;border-radius:50%;border:1px dashed var(--steel);opacity:.45;pointer-events:none}
+#hud-mob-knob{width:46px;height:46px;border-radius:50%;background:linear-gradient(180deg,var(--yellow-lt),var(--yellow));border:2px solid var(--ink-brown);box-shadow:0 3px 10px var(--ui-ink-65);pointer-events:none;transition:transform .04s linear}
+#hud-mob-acts{position:fixed;right:calc(16px + var(--sar));bottom:calc(14px + var(--sab));display:grid;grid-template-columns:repeat(2,auto);gap:10px;align-items:center;justify-items:center;pointer-events:none}
+.mob-act-btn{pointer-events:auto;touch-action:none;user-select:none;-webkit-user-select:none;min-width:54px;min-height:54px;width:54px;height:54px;border-radius:50%;padding:2px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:1px;background:var(--ui-plate);border:2px solid var(--steel);color:var(--ui-text);box-shadow:0 4px 14px var(--ui-ink-65)}
+.mob-act-btn.is-primary{min-width:60px;min-height:60px;width:60px;height:60px;background:linear-gradient(180deg,var(--yellow-lt),var(--ui-warn));border:2px solid var(--ink-brown);color:var(--ink-brown)}
+.mob-act-btn.is-pressed{transform:scale(.93);border-color:var(--yellow-lt)}
+.mob-act-ico{font-size:15px;line-height:1}
+.mob-act-lbl{font-size:10px;line-height:1.1;font-weight:700;white-space:nowrap}
+body.is-mobile-ui #hud-cam,body.is-mobile-ui #hud-hint,body.is-mobile-ui #hud-guide,body.is-mobile-ui #hud-hover{display:none!important}
+body.is-mobile-ui #hud-mob-tools-btn{display:inline-flex}
+body.is-mobile-ui #hud-tools{display:none!important}
+body.is-mobile-ui.is-tools-open #hud-tools{display:flex!important;top:calc(52px + var(--sat))!important;right:calc(8px + var(--sar))!important;max-width:min(310px,calc(100vw - 16px))!important;z-index:44!important}
+body.is-mobile-ui.is-landscape #hud-top{top:calc(4px + var(--sat));left:calc(8px + var(--sal));right:calc(8px + var(--sar))}
+body.is-mobile-ui.is-landscape #hud-top .hazard{display:none}
+body.is-mobile-ui.is-landscape #hud-top .top-inner{padding:3px 8px;gap:6px;flex-wrap:nowrap}
+body.is-mobile-ui.is-landscape #hud-title{font-size:13px;white-space:nowrap}
+body.is-mobile-ui.is-landscape #hud-mode{display:none}
+body.is-mobile-ui.is-landscape #hud-top .hud-group{gap:4px;flex-wrap:nowrap}
+body.is-mobile-ui.is-landscape #hud-top .hud-readout{font-size:11px;padding:2px 4px;white-space:nowrap}
+body.is-mobile-ui.is-landscape #btn-age-mode{font-size:11px;padding:2px 6px;white-space:nowrap}
+body.is-mobile-ui.is-landscape #hud-timeline{padding:0 8px 3px;gap:2px}
+body.is-mobile-ui.is-landscape .tl-seg{height:11px;font-size:8px;line-height:10px}
+body.is-mobile-ui.is-landscape #hud-left{top:calc(54px + var(--sat));left:calc(8px + var(--sal));width:186px}
+body.is-mobile-ui.is-landscape #hud-left .left-inner{padding:6px 8px;gap:5px}
+body.is-mobile-ui.is-landscape #hud-mach-task{display:none!important}
+body.is-mobile-ui.is-landscape #hud-mach{font-size:11px;padding:1px 2px}
+body.is-mobile-ui.is-landscape #btn-takeover,body.is-mobile-ui.is-landscape #btn-cards{padding:4px 8px;font-size:11px}
+body.is-mobile-ui.is-landscape.is-operating #hud-timeline,body.is-mobile-ui.is-landscape.is-operating #hud-title{display:none}
+body.is-mobile-ui.is-landscape.is-operating #hud-top{top:calc(4px + var(--sat));left:auto;right:calc(8px + var(--sar));width:auto;max-width:calc(100vw - 364px)}
+body.is-mobile-ui.is-landscape.is-operating #hud-top .top-inner{padding:3px 7px;gap:4px}
+body.is-mobile-ui.is-landscape.is-operating #hud-phase{max-width:130px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+body.is-mobile-ui.is-landscape.is-operating #hud-cards{max-width:86px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+body.is-mobile-ui.is-landscape.is-operating #hud-left{top:calc(4px + var(--sat));left:calc(8px + var(--sal));width:auto;max-width:340px}
+body.is-mobile-ui.is-landscape.is-operating #hud-left .left-inner{flex-direction:row;align-items:center;padding:3px 7px;gap:5px;flex-wrap:nowrap}
+body.is-mobile-ui.is-landscape.is-operating #hud-left .hud-group{flex-wrap:nowrap;gap:4px}
+body.is-mobile-ui.is-landscape.is-operating #mach-bar,body.is-mobile-ui.is-landscape.is-operating #hud-mach-task,body.is-mobile-ui.is-landscape.is-operating #hud-heat{display:none!important}
+body.is-mobile-ui.is-landscape.is-operating #hud-mach{max-width:118px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+body.is-mobile-ui.is-landscape.is-operating #btn-takeover,body.is-mobile-ui.is-landscape.is-operating #btn-cards{padding:3px 7px;font-size:11px;white-space:nowrap}
+body.is-mobile-ui.is-landscape.is-operating #hud-mob-joy{width:108px;height:108px;left:calc(16px + var(--sal));bottom:calc(12px + var(--sab))}
+body.is-mobile-ui.is-landscape.is-operating #hud-mob-acts{right:calc(16px + var(--sar));bottom:calc(12px + var(--sab));gap:8px}
+body.is-mobile-ui.is-portrait #hud-top{top:calc(6px + var(--sat));left:calc(8px + var(--sal));right:calc(8px + var(--sar))}
+body.is-mobile-ui.is-portrait #hud-top .hazard{display:none}
+body.is-mobile-ui.is-portrait #hud-top .top-inner{padding:5px 8px;gap:4px}
+body.is-mobile-ui.is-portrait #hud-title{font-size:14px}
+body.is-mobile-ui.is-portrait #hud-mode{display:none}
+body.is-mobile-ui.is-portrait #hud-top .hud-group{width:100%;justify-content:space-between;gap:4px;flex-wrap:nowrap}
+body.is-mobile-ui.is-portrait #hud-top .hud-readout{font-size:11px;padding:2px 3px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+body.is-mobile-ui.is-portrait #hud-phase{max-width:128px}
+body.is-mobile-ui.is-portrait #hud-cards{max-width:96px}
+body.is-mobile-ui.is-portrait #btn-age-mode{font-size:11px;padding:3px 6px;white-space:nowrap;flex-shrink:0}
+body.is-mobile-ui.is-portrait #hud-timeline{padding:0 8px 5px;gap:2px}
+body.is-mobile-ui.is-portrait .tl-seg{font-size:8px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+body.is-mobile-ui.is-portrait.is-tools-open #hud-tools{top:calc(96px + var(--sat))!important}
+body.is-mobile-ui.is-portrait #hud-left{top:auto;bottom:calc(10px + var(--sab));left:calc(8px + var(--sal));right:calc(8px + var(--sar));width:auto}
+body.is-mobile-ui.is-portrait #hud-left .left-inner{padding:8px 10px;gap:6px}
+body.is-mobile-ui.is-portrait #mach-bar{grid-template-columns:repeat(4,1fr)!important;gap:4px}
+body.is-mobile-ui.is-portrait #mach-bar .hud-btn{padding:6px 2px!important;font-size:11px!important;min-height:34px}
+body.is-tablet-ui #hud-cam,body.is-tablet-ui #hud-hint,body.is-tablet-ui #hud-guide,body.is-tablet-ui #hud-hover{display:none!important}
+body.is-tablet-ui #hud-left{width:268px;left:calc(12px + var(--sal));top:calc(96px + var(--sat))}
+body.is-tablet-ui.is-portrait #hud-mob-tools-btn{display:inline-flex}
+body.is-tablet-ui.is-portrait #hud-tools{display:none!important}
+body.is-tablet-ui.is-portrait.is-tools-open #hud-tools{display:flex!important;top:calc(96px + var(--sat))!important;right:calc(12px + var(--sar))!important;max-width:min(360px,calc(100vw - 24px))!important;z-index:44!important}
+body.is-tablet-ui.is-portrait #hud-left{top:auto;bottom:calc(14px + var(--sab));left:calc(12px + var(--sal));right:calc(12px + var(--sar));width:auto}
+body.is-tablet-ui.is-portrait.is-operating #hud-left{top:calc(94px + var(--sat));bottom:auto;width:auto}
+body.is-tablet-ui.is-portrait.is-operating #hud-left .left-inner{flex-direction:row;align-items:center;padding:6px 10px;gap:8px}
+body.is-tablet-ui.is-portrait.is-operating #mach-bar,body.is-tablet-ui.is-portrait.is-operating #hud-mach-task,body.is-tablet-ui.is-portrait.is-operating #hud-heat{display:none!important}
+body.is-tablet-ui.is-portrait.is-operating #hud-mach{flex:1;min-width:0}
+body.is-tablet-ui.is-operating #hud-mob-joy{width:124px;height:124px;left:calc(22px + var(--sal));bottom:calc(20px + var(--sab))}
+body.is-tablet-ui.is-operating #hud-mob-acts{right:calc(22px + var(--sar));bottom:calc(20px + var(--sab));gap:12px}
+body.is-tablet-ui.is-operating .mob-act-btn{width:58px;height:58px}
+body.is-tablet-ui.is-operating .mob-act-btn.is-primary{width:64px;height:64px}
+body.is-mobile-ui.is-portrait #hud-left .hud-group{width:100%}
+body.is-mobile-ui.is-portrait #btn-takeover,body.is-mobile-ui.is-portrait #btn-cards{flex:1;min-height:42px;font-size:13px}
+body.is-mobile-ui.is-portrait.is-operating #hud-timeline{display:none}
+body.is-mobile-ui.is-portrait.is-operating #hud-left{top:calc(72px + var(--sat));bottom:auto;left:calc(8px + var(--sal));right:calc(8px + var(--sar));width:auto}
+body.is-mobile-ui.is-portrait.is-operating #hud-left .left-inner{flex-direction:row;align-items:center;padding:5px 8px;gap:6px}
+body.is-mobile-ui.is-portrait.is-operating #mach-bar,body.is-mobile-ui.is-portrait.is-operating #hud-mach-task,body.is-mobile-ui.is-portrait.is-operating #hud-heat{display:none!important}
+body.is-mobile-ui.is-portrait.is-operating #hud-mach{flex:1;min-width:0;font-size:11px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+body.is-mobile-ui.is-portrait.is-operating #hud-left .hud-group{width:auto;flex-shrink:0}
+body.is-mobile-ui.is-portrait.is-operating #btn-takeover,body.is-mobile-ui.is-portrait.is-operating #btn-cards{flex:0 0 auto;min-height:34px;padding:4px 10px;font-size:12px}
+body.is-mobile-ui.is-portrait.is-operating #hud-mob-joy{width:116px;height:116px;left:calc(14px + var(--sal));bottom:calc(18px + var(--sab))}
+body.is-mobile-ui.is-portrait.is-operating #hud-mob-acts{right:calc(14px + var(--sar));bottom:calc(18px + var(--sab))}
+</style>
+</head>
+<body>
+<canvas id="stage"></canvas>
+<div id="hud-top" class="hud-panel">
+  <div class="hazard"></div>
+  <span class="rivet tl"></span><span class="rivet tr"></span><span class="rivet bl"></span><span class="rivet br"></span>
+  <div class="top-inner">
+    <div id="hud-title">工程机械：超市建造</div>
+    <div class="hud-group">
+      <span id="hud-phase" class="hud-readout" title="点击查看当前阶段工量与主力机型">P0 场地清理 0%</span>
+      <span id="hud-mode" class="hud-readout">沙盘态 · 1x</span>
+      <span id="hud-cards" class="hud-readout" title="点击打开 24 张工程科普知识卡与实验">知识卡 0/24</span>
+      <button id="btn-age-mode" class="hud-btn" type="button" title="切换萌娃启蒙版与工程原理进阶版">👶 萌娃启蒙</button>
+    </div>
+  </div>
+  <div id="hud-timeline" aria-label="P0-P7 施工时间轴"></div>
+  <div class="hazard"></div>
+</div>
+<div id="hud-left" class="hud-panel">
+  <div class="hazard"></div>
+  <span class="rivet tl"></span><span class="rivet tr"></span><span class="rivet bl"></span><span class="rivet br"></span>
+  <div class="left-inner">
+    <div id="hud-mach" class="hud-readout">挖掘机 · 自动作业中 · 待命</div>
+    <div class="hud-group">
+      <button id="btn-takeover" class="hud-btn" type="button">接管</button>
+      <button id="btn-cards" class="hud-btn" type="button">图鉴与解剖 ↗</button>
+    </div>
+  </div>
+  <div class="hazard"></div>
+</div>
+<div id="hud-hint" class="hud-panel hud-readout">AI 正在自动挖土 · 按 1 或点接管 · H 帮助</div>
+<div id="hud-toast" class="hud-panel hud-readout"></div>
+<div id="hud-gain" aria-live="polite"></div>
+<div id="err-banner"></div>
+<script type="module" src="/src/main.js"></script>
+</body>
+</html>

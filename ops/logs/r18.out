@@ -1,0 +1,6 @@
+START 2026-11-27 00:34:51
+error: Your AI credits balance is too low to continue.
+AGY_ERROR: {"short_error":"RESOURCE_EXHAUSTED (code 429): Resource has been exhausted (e.g. check quota).","status":"RESOURCE_EXHAUSTED","error_code":429,"code_kind":"http","retryable":false,"error_id":"eee546ff-190b-4305-8f6f-d6b83840f9b5-578-2008"}
+{"conversation_id":"02ddecc0-9a4c-4621-b10e-e1065565ba9b","status":"ERROR","response":"","error":"Your AI credits balance is too low to continue.","duration_seconds":9654.114731,"num_turns":17,"usage":{"input_tokens":688009,"output_tokens":209370,"thinking_tokens":71773,"cache_read_tokens":34056287,"total_tokens":897379},"finished_reason":"error"}
+
+EXIT=0 2026-11-27 00:37:17

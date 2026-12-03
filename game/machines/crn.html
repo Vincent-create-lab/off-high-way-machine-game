@@ -1,0 +1,798 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>TC-500 48t 全地面汽车起重机 · 工程图鉴与 3D 解剖</title>
+<script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js"}}</script>
+<style>
+*{box-sizing:border-box;margin:0;padding:0}
+html,body{width:100%;height:100%;overflow:hidden;background:var(--ui-ink);color:var(--ui-text);font:14px/1.45 ui-monospace,SFMono-Regular,Menlo,monospace}
+.hazard{height:5px;width:100%;background:repeating-linear-gradient(-45deg,var(--yellow) 0 7px,var(--ui-ink) 7px 14px)}
+#topbar{height:56px;background:var(--ui-plate);border-bottom:2px solid var(--iron);display:flex;flex-direction:column;position:relative;z-index:20}
+.bar-row{flex:1;display:flex;align-items:center;justify-content:space-between;gap:10px;padding:0 14px;overflow-x:auto}
+.brand{display:flex;align-items:center;gap:10px;white-space:nowrap}
+.brand-tag{background:var(--yellow);color:var(--ink-brown);font-weight:900;font-size:12px;padding:2px 7px;border-radius:4px;border:1.5px solid var(--ink-brown)}
+.brand-title{font-weight:900;font-size:15px;color:var(--yellow-lt);letter-spacing:.5px}
+.nav-links{display:flex;align-items:center;gap:5px}
+.nav-chip{text-decoration:none;color:var(--ui-text);background:var(--ui-ink-65);border:1.5px solid var(--iron);border-radius:5px;padding:3px 9px;font-size:12px;font-weight:700;white-space:nowrap;transition:border-color .15s,background .15s}
+.nav-chip:hover{border-color:var(--yellow)}
+.nav-chip.is-cur{background:var(--yellow);color:var(--ink-brown);border-color:var(--ink-brown)}
+.bar-right{display:flex;align-items:center;gap:8px;white-space:nowrap}
+.sync-pill{font-size:11px;padding:3px 8px;border-radius:4px;background:var(--ui-ink-65);border:1px solid var(--steel);color:var(--yellow-lt)}
+.btn{border-radius:6px;background:var(--ui-ink-65);border:1.5px solid var(--iron);color:var(--ui-text);font:700 12px/1.2 inherit;padding:5px 10px;cursor:pointer;transition:border-color .15s,transform .1s,background .15s}
+.btn:hover{border-color:var(--yellow)}
+.btn:active{transform:translateY(1px)}
+.btn.is-on{background:var(--yellow);color:var(--ink-brown);border-color:var(--ink-brown)}
+.btn-primary{background:linear-gradient(180deg,var(--yellow-lt),var(--ui-warn));color:var(--ink-brown);border:2px solid var(--ink-brown)}
+#err-banner{display:none;position:fixed;top:62px;left:14px;right:14px;z-index:80;background:var(--ui-warn);color:var(--ink-brown);font-weight:700;padding:8px 12px;border-radius:6px;border:2px solid var(--ink-brown)}
+#main{display:grid;grid-template-columns:minmax(0,1.52fr) minmax(370px,1fr);height:calc(100vh - 56px);width:100%}
+#stage-wrap{position:relative;overflow:hidden;background:radial-gradient(circle at 48% 42%,var(--ui-plate-88) 0%,var(--ui-ink) 74%);border-right:2px solid var(--iron)}
+#stage{display:block;width:100%;height:100%;touch-action:none;cursor:grab}
+#stage:active{cursor:grabbing}
+#hud-telemetry{position:absolute;top:12px;left:12px;background:var(--ui-ink-88);border:1.5px solid var(--iron);border-radius:6px;padding:6px 10px;font-size:11px;display:flex;flex-direction:column;gap:2px;pointer-events:none;z-index:8}
+#hud-telemetry b{color:var(--yellow-lt)}
+#hud-hint{position:absolute;top:12px;right:12px;background:var(--ui-ink-88);border:1px solid var(--iron);border-radius:6px;padding:5px 9px;font-size:11px;color:var(--ui-text);pointer-events:none;z-index:8;opacity:.9}
+#pins{position:absolute;inset:0;pointer-events:none;z-index:10;overflow:hidden}
+.pin-btn{position:absolute;transform:translate(-50%,-50%);pointer-events:auto;font:700 11px/1.2 inherit;padding:2px 7px;border-radius:4px;background:var(--ui-ink-88);border:1.5px solid var(--steel);color:var(--ui-text);cursor:pointer;white-space:nowrap;box-shadow:0 2px 6px var(--ui-ink-65)}
+.pin-btn.is-int{border-color:var(--yellow-lt);color:var(--yellow-lt)}
+.pin-btn.is-sel{background:var(--yellow);color:var(--ink-brown);border-color:var(--ink-brown)}
+#dock{position:absolute;left:12px;right:12px;bottom:12px;z-index:12;background:var(--ui-ink-88);border:2px solid var(--iron);border-radius:8px;padding:8px 12px;display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:8px;backdrop-filter:blur(4px)}
+.dock-grp{display:flex;align-items:center;gap:6px;flex-wrap:wrap}
+.dock-lbl{font-size:12px;font-weight:700;color:var(--yellow-lt)}
+#rng-explode{width:130px;accent-color:var(--yellow)}
+#panel{display:flex;flex-direction:column;background:var(--ui-plate);overflow:hidden}
+#tabs{display:grid;grid-template-columns:repeat(4,1fr);gap:6px;padding:10px 12px;background:var(--ui-ink-65);border-bottom:2px solid var(--iron)}
+.tab-btn{padding:7px 4px;font-size:12px;text-align:center}
+#tab-body{flex:1;overflow-y:auto;padding:12px;display:flex;flex-direction:column;gap:10px}
+.box{background:var(--ui-ink-65);border:1.5px solid var(--iron);border-radius:7px;padding:10px 12px}
+.box-hi{border-color:var(--yellow);background:var(--ui-ink-88)}
+.sec-title{font-size:12px;font-weight:700;color:var(--yellow-lt);margin-bottom:6px;display:flex;align-items:center;justify-content:space-between;gap:6px}
+.badge{font-size:10px;padding:1px 6px;border-radius:4px;border:1px solid var(--steel);color:var(--ui-text);background:var(--ui-plate-88)}
+.badge-int{border-color:var(--yellow);color:var(--yellow-lt);background:var(--yellow-25)}
+.badge-green{border-color:var(--green);color:var(--green);background:var(--green-25)}
+.journey-list{display:flex;flex-direction:column;gap:5px}
+.j-row{display:grid;grid-template-columns:30px 56px 1fr auto;align-items:center;gap:6px;padding:5px 8px;border-radius:5px;background:var(--ui-ink-88);border:1px solid var(--iron);font-size:11px}
+.j-row.is-lead{border-color:var(--yellow);background:var(--yellow-25)}
+.j-code{font-weight:900;color:var(--sky-low)}
+.j-row.is-lead .j-code{color:var(--yellow-lt)}
+.j-phase{opacity:.85;white-space:nowrap}
+.part-list{display:flex;flex-direction:column;gap:5px}
+.part-item{display:flex;align-items:center;justify-content:space-between;gap:8px;text-align:left;width:100%;padding:6px 9px;border-radius:6px;background:var(--ui-ink-65);border:1.5px solid var(--iron);color:var(--ui-text);cursor:pointer;font:inherit;font-size:12px}
+.part-item:hover{border-color:var(--yellow)}
+.part-item.is-sel{background:var(--yellow-25);border-color:var(--yellow-lt);color:var(--yellow-lt)}
+.part-sub{font-size:11px;opacity:.82;display:block;margin-top:1px}
+.card-tabs{display:grid;grid-template-columns:repeat(3,1fr);gap:6px}
+.cv-frame{width:100%;border:1.5px solid var(--iron);border-radius:6px;background:var(--ui-ink);display:block}
+.fact-box{border-left:3px solid var(--yellow);padding:6px 10px;background:var(--yellow-25);border-radius:0 6px 6px 0;font-size:12px}
+.spec-grid{display:grid;grid-template-columns:repeat(2,1fr);gap:7px}
+.spec-cell{background:var(--ui-ink-88);border:1px solid var(--iron);border-radius:6px;padding:7px 9px}
+.spec-k{font-size:11px;opacity:.8}
+.spec-v{font-size:14px;font-weight:900;color:var(--yellow-lt)}
+.toast{position:fixed;left:50%;bottom:74px;transform:translateX(-50%);background:var(--ui-ink-88);border:1.5px solid var(--yellow);color:var(--yellow-lt);padding:6px 12px;border-radius:6px;font-size:12px;font-weight:700;z-index:60;display:none;pointer-events:none}
+@media (max-width:960px){
+  html,body{overflow:auto;height:auto}
+  #main{grid-template-columns:1fr;height:auto}
+  #stage-wrap{height:56vh;min-height:360px;border-right:0;border-bottom:2px solid var(--iron)}
+  #panel{overflow:visible}
+}
+</style>
+</head>
+<body>
+<header id="topbar">
+  <div class="hazard"></div>
+  <div class="bar-row">
+    <div class="brand">
+      <span class="brand-tag">TC-500</span>
+      <span class="brand-title">48t 全地面汽车起重机 · 图鉴与解剖</span>
+    </div>
+    <nav class="nav-links" aria-label="六机图鉴切换">
+      <a class="nav-chip" data-m="exc" href="exc.html">1 挖机</a>
+      <a class="nav-chip" data-m="loa" href="loa.html">2 装载</a>
+      <a class="nav-chip" data-m="drl" href="drl.html">3 钻机</a>
+      <a class="nav-chip" data-m="gar" href="gar.html">4 垃圾</a>
+      <a class="nav-chip" data-m="rol" href="rol.html">5 压路</a>
+      <a class="nav-chip is-cur" data-m="crn" href="crn.html">6 吊车</a>
+    </nav>
+    <div class="bar-right">
+      <span id="sync-badge" class="sync-pill" title="全图鉴知识卡与实验进度">已读进度 0/18</span>
+      <button id="btn-back" class="btn btn-primary" type="button">← 返回工地</button>
+    </div>
+  </div>
+</header>
+<div id="err-banner" role="alert"></div>
+<main id="main">
+  <section id="stage-wrap">
+    <canvas id="stage"></canvas>
+    <div id="hud-telemetry">
+      <div>机型：<b>TC-500 汽车起重机</b> · 48t / 480t·m</div>
+      <div id="tel-state">视图：整机棚拍 · 爆炸 0% · 请点击零件或拖动视角</div>
+    </div>
+    <div id="hud-hint">左键旋转 · 滚轮缩放 · Shift拖拽平移 · 点击部件聚焦</div>
+    <div id="pins"></div>
+    <div id="dock">
+      <div class="dock-grp">
+        <span class="dock-lbl">爆炸分解</span>
+        <input id="rng-explode" type="range" min="0" max="100" value="0">
+        <span id="lbl-explode" style="font-size:12px;min-width:34px">0%</span>
+        <button class="btn exp-pre" data-v="0" type="button">整机</button>
+        <button class="btn exp-pre" data-v="0.5" type="button">半剖</button>
+        <button class="btn exp-pre" data-v="1" type="button">全景</button>
+      </div>
+      <div class="dock-grp">
+        <button id="btn-xray" class="btn" type="button">外壳透视</button>
+        <button id="btn-demo" class="btn" type="button">吊装演示</button>
+        <button id="btn-pins" class="btn is-on" type="button">引脚</button>
+        <button id="btn-reset" class="btn" type="button">重置视角</button>
+      </div>
+    </div>
+  </section>
+  <aside id="panel">
+    <div id="tabs">
+      <button class="btn tab-btn is-on" data-tab="struct" type="button">3D 解剖</button>
+      <button class="btn tab-btn" data-tab="cards" type="button">知识卡</button>
+      <button class="btn tab-btn" data-tab="lab" type="button">力矩实验</button>
+      <button class="btn tab-btn" data-tab="spec" type="button">机型档案</button>
+    </div>
+    <div id="tab-body"></div>
+  </aside>
+</main>
+<div id="toast" class="toast"></div>
+
+<script type="module">
+window.__ERRS = [];
+window.addEventListener('error', (e) => window.__ERRS.push(String(e.message || e)));
+window.addEventListener('unhandledrejection', (e) => window.__ERRS.push('rej:' + String(e.reason)));
+
+// ===== REGION: look =====
+const PALETTE = {
+  YELLOW: '#E8A821', YELLOW_DK: '#9C6E1E', YELLOW_LT: '#F4C845',
+  RUST: '#8D6B47', RUST_DK: '#584030', STEEL: '#6A6E72',
+  IRON: '#33322F', GLASS: '#2C3B45', INK_BROWN: '#33200E',
+  DIRT_DRY: '#C2A585', DIRT_WET: '#8E6E4E', ROCK: '#8A8073',
+  ROCK_DK: '#565046', CONCRETE: '#B0ADA4', ASPHALT: '#2E2C29',
+  SKY_TOP: '#AFC6D4', SKY_LOW: '#DCE6EA', SKY_WARM: '#E6D2B0',
+  WATER: '#33587C', GREEN: '#6E8A4A', UI_PLATE: '#565559',
+  UI_INK: '#262528', UI_TEXT: '#E4E0D8', UI_WARN: '#E09A1A',
+  HILL: '#7C8C84', HILL_FAR: '#93A6AE', CLOUD: '#F2EFE6', WATER_LT: '#4C7291'
+};
+function hexToRgba(hex, a) { const n = parseInt(hex.slice(1), 16); return `rgba(${(n >> 16) & 255},${(n >> 8) & 255},${n & 255},${a})`; }
+function applyHudSkin() {
+  const s = document.documentElement.style;
+  for (const [k, v] of Object.entries(PALETTE)) s.setProperty('--' + k.toLowerCase().replace(/_/g, '-'), v);
+  s.setProperty('--ui-ink-65', hexToRgba(PALETTE.UI_INK, 0.65)); s.setProperty('--ui-ink-88', hexToRgba(PALETTE.UI_INK, 0.88));
+  s.setProperty('--ui-plate-88', hexToRgba(PALETTE.UI_PLATE, 0.88)); s.setProperty('--yellow-25', hexToRgba(PALETTE.YELLOW, 0.22));
+  s.setProperty('--green-25', hexToRgba(PALETTE.GREEN, 0.22));
+}
+applyHudSkin();
+// ===== END REGION: look =====
+
+// ===== REGION: data =====
+const MACH_ID = 'crn';
+const PARTS_META = [
+  { id: 'wheelsFront', sys: '四桥全地面底盘', internal: false, name: '前双桥转向轮组', spec: '4只全地面胎 · 转向连杆', role: '提供长轴距公路转场转向与低速蟹行机动能力。', tip: '进入吊装工况后轮胎必须被支腿彻底顶起离地卸荷。', dir: [0, 0.06, -1.45] },
+  { id: 'wheelsRear', sys: '四桥全地面底盘', internal: false, name: '后双桥驱动轮组', spec: '4只驱动轮 · 行星轮毂', role: '传递下车行驶扭矩并配合前桥完成四桥平衡悬挂。', tip: '吊重回转时严禁让轮胎带载吃力，防爆胎或侧倾。', dir: [0, 0.06, 1.45] },
+  { id: 'carrier', sys: '四桥全地面底盘', internal: false, name: '四桥抗扭箱形底盘', spec: '7.2m抗弯箱梁 · 4桥车轴', role: '连接前后4对支腿箱，将起吊偏心倾覆弯矩安全传递到支腿垫脚。', tip: '作业场地坡度大时用支腿独立调平底盘水平度。', dir: [0, 0.25, 0] },
+  { id: 'intCarrierEng', sys: '四桥全地面底盘', internal: true, name: '下车动力与分动箱', spec: '纵置柴油机 · 四桥贯通传动轴', role: '专司整车公路及场内转场行驶动力，驻车后取力切换给上车吊装。', tip: '转场前锁定上车回转锁销并收齐全部支腿。', dir: [-0.65, 1.05, -0.85] },
+  { id: 'carrierCab', sys: '四桥全地面底盘', internal: false, name: '下车行驶驾驶室', spec: '低矮平头座舱 · 宽景风挡', role: '低平座舱高度让主臂放平收回时可以从驾驶室正上方安全穿过。', tip: '行驶时确认吊钩已挂好防摆锚栓。', dir: [0.35, 1.55, -2.15] },
+  { id: 'outriggers', sys: '支腿与回转系统', internal: false, name: '四点全伸液压支腿', spec: '7.2m全跨距 · H型支腿梁与垫脚', role: '全伸后把有效抗倾覆支承跨距扩大近3倍，使轮胎完全离地卸荷。', tip: '松软工地务必在支腿垫脚下垫设厚钢板或路基箱。', dir: [0, 0.14, 0] },
+  { id: 'intOutriggerCyl', sys: '支腿与回转系统', internal: true, name: '支腿水平/垂直油缸', spec: '4组垂直顶升缸 · 水平伸展缸', role: '驱动支腿先水平全伸再垂直顶升调平，并内置液压锁防意外回缩。', tip: '检查垂直支腿双向液压锁是否渗漏下沉。', dir: [-1.45, 0.72, 0.2] },
+  { id: 'intWinch', sys: '支腿与回转系统', internal: true, name: '主副卷扬与回转齿圈', spec: '24齿外齿圈 · 双卷扬绞车 · 力矩盒', role: '卷扬滚筒收放钢丝绳升降吊钩，力矩限制器实时监测倾覆百分比。', tip: '钢丝绳乱槽或力矩达100%锁死时，严禁继续伸臂或降幅。', dir: [0.75, 1.35, 0.95] },
+  { id: 'upperBody', sys: '上车操纵与配重', internal: false, name: '上车回转台与操纵室', spec: '回转台罩 · 偏置操纵室 · 警示灯', role: '随主臂同步360°旋转让操作员始终正视吊钩载荷轨迹。', tip: '开启「外壳透视」可观察上车尾部的双卷扬绞车与力矩盒。', dir: [-1.15, 1.85, 0.35] },
+  { id: 'counterweight', sys: '上车操纵与配重', internal: false, name: '尾部平衡配重块', spec: '高密度铸铁配重 · 黄黑警示带', role: '在回转中心后方提供反向稳定力矩，直接决定远幅度额定起重量。', tip: '严禁拆减配重进行大跨度吊装作业。', dir: [0, 1.15, 1.95] },
+  { id: 'boomMain', sys: '伸缩臂与防摆吊钩', internal: false, name: '箱形主臂与双变幅缸', spec: 'U形截面主臂 · 双变幅缸 · 软管', role: '承载全臂弯矩并由双变幅油缸改变仰角；开启透视可看臂内伸缩油缸！', tip: '主臂仰角越小作业幅度越大，额定载荷随幅度急剧跌落。', dir: [0, 1.55, -0.55] },
+  { id: 'intTeleCyl', sys: '伸缩臂与防摆吊钩', internal: true, name: '臂内伸缩油缸与滑轮', spec: '长行程伸缩缸 · 钢绳倍力滑轮', role: '藏于箱形主臂内腔驱动多节副臂顺序伸出，改变吊臂总工作长度。', tip: '原则上禁止带满载高速伸缩副臂，防止滑块磨损卡滞。', dir: [1.15, 1.15, -1.25] },
+  { id: 'boomTele', sys: '伸缩臂与防摆吊钩', internal: false, name: '多节伸缩副臂总成', spec: '嵌套伸缩节 · 臂端滑轮组', role: '延伸主臂有效高度与覆盖半径，将超市钢梁稳稳送达主楼屋架上方。', tip: '注意臂端滑轮防过卷限位器开关状态。', dir: [0, 1.25, -1.75] },
+  { id: 'hookLoad', sys: '伸缩臂与防摆吊钩', internal: false, name: '钢丝绳滑轮吊钩与钢梁', spec: '倍力滑轮吊钩 · 12t预制工字钢梁', role: '受双轴单摆阻尼动力学支配，需要柔和启停回转等待摆幅收敛就位。', tip: '猛停回转会引发钢梁侧摆冲击，大幅削弱有效稳定裕度。', dir: [0, 0.25, -2.25] }
+];
+const CARDS = [
+  { kind: 'principle', tag: '原理', title: '力矩限制倾覆线', body: '起重量与作业幅度的乘积受抗倾覆力矩限制，伸越远能吊越轻。', lab: 'crnMoment', fact: '同一台吊车，幅度30米额定载荷可跌到10米时的约四分之一。', src: '数值为教学简化' },
+  { kind: 'structure', tag: '结构', title: '支腿与箱形伸缩臂', body: '作业前四条支腿跨距全伸支撑整车，多节箱形主臂分级顶升伸出。', lab: 'crnMoment', fact: '吊装受力全靠四条支腿稳固撑地，轮胎绝不可带载受压。', src: '数值为教学简化' },
+  { kind: 'process', tag: '工序', title: '双轴阻尼防摆吊装', body: '回转起停产生吊绳摆动，需要柔和变速控制并等待单摆收敛。', lab: 'crnMoment', fact: '猛停回转会让钢结构产生侧摆冲击，严重削弱有效起升稳度。', src: '数值为教学简化' }
+];
+const LAB_DEF = {
+  id: 'crnMoment', title: '小实验 · 汽车吊幅度力矩与倾覆边界',
+  controls: [{ label: '作业幅度 (m)', min: 8, max: 32, step: 1, def: 16 }, { label: '吊重 (t)', min: 4, max: 50, step: 1, def: 20 }],
+  presets: [{ name: '最佳工况(10m强吊)', vals: [10, 36] }, { name: '极限反例(30m超载)', vals: [30, 36] }],
+  calc([reach, load]) {
+    const r = Math.min(32, Math.max(8, Number(reach) || 16)), w = Number(load) || 20;
+    const ratedT = +(480 / r).toFixed(1), loadPct = Math.round((w / ratedT) * 100), tipping = w > ratedT;
+    const note = tipping ? `结论：警告！${r}m幅度额定仅${ratedT}t，已超力矩边界！禁止继续伸臂（数值为教学简化）` : '结论：抗倾覆力矩恒定——幅度从10m扩至30m时，额定载荷骤降至四分之一量级（数值为教学简化）';
+    return { reach: r, load: w, ratedT, loadPct, tipping, text: `幅度 ${r}m · 额定 ${ratedT.toFixed(1)}t · 实吊 ${w}t (${loadPct}%)`, note };
+  }
+};
+const SPEC_ROWS = [
+  ['整机工作质量', '48 t'], ['额定最大力矩', '480 t·m'],
+  ['4点支腿全跨距', '7.2 m'], ['驱动布局', '4 桥 8 轮全地面'],
+  ['10m 额定起重量', '48.0 t'], ['30m 额定起重量', '16.0 t (骤减)'],
+  ['安全锁定阈值', '力矩 ≥ 100% 自动锁止'], ['主攻施工阶段', 'P4 钢构 / P5 屋面']
+];
+const JOURNEY_ROWS = [
+  ['P0', '场地清理', 'standby', '临建集装箱与机具卸料'],
+  ['P1', '基坑土方', 'standby', '基坑支护钢材与支撑吊运'],
+  ['P2', '桩基施工', 'support', '灌注桩钢筋笼垂直吊装入孔'],
+  ['P3', '基础垫层', 'standby', '承台基础模板与钢筋网吊运'],
+  ['P4', '钢构吊装', 'lead', '超市主钢柱与大跨屋架吊装'],
+  ['P5', '屋面幕墙', 'lead', '屋面板与玻璃幕墙单元吊装'],
+  ['P6', '地坪清场', 'support', '招牌钢架与入口雨棚吊装'],
+  ['P7', '竣工验收', 'support', '全车队收尾验收与开业巡礼']
+];
+// ===== END REGION: data =====
+
+// ===== REGION: geo =====
+function extrudeProfile(THREE, pts, len, bevel = 0.025, axis = 'x') {
+  const sh = new THREE.Shape(); sh.moveTo(pts[0][0], pts[0][1]);
+  for (let i = 1; i < pts.length; i++) sh.lineTo(pts[i][0], pts[i][1]);
+  sh.closePath();
+  const g = new THREE.ExtrudeGeometry(sh, { depth: len, bevelEnabled: bevel > 0, bevelThickness: bevel, bevelSize: bevel, bevelSegments: 2, curveSegments: 6 }).translate(0, 0, -len * 0.5);
+  return axis === 'x' ? g.rotateY(-Math.PI * 0.5) : (axis === 'y' ? g.rotateX(Math.PI * 0.5) : g);
+}
+function cylGeo(THREE, a, b, r, seg = 10) {
+  const va = new THREE.Vector3(...a), vb = new THREE.Vector3(...b), d = vb.clone().sub(va);
+  const g = new THREE.CylinderGeometry(r, r, d.length(), seg);
+  g.applyQuaternion(new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0, 1, 0), d.normalize()));
+  return g.translate(...va.add(vb).multiplyScalar(0.5).toArray());
+}
+function hoseGeo(THREE, pts, r = 0.03) { return new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts.map((p) => new THREE.Vector3(...p))), 14, r, 7, false); }
+function mergeGeos(THREE, list) {
+  const parts = list.map((g) => (g.index ? g.toNonIndexed() : g));
+  let total = 0; for (const g of parts) total += g.attributes.position.count;
+  const hasUV = parts.every((g) => g.attributes.uv), pos = new Float32Array(total * 3), norm = new Float32Array(total * 3), uv = hasUV ? new Float32Array(total * 2) : null;
+  let off = 0, uvOff = 0;
+  for (const g of parts) { pos.set(g.attributes.position.array, off); norm.set(g.attributes.normal.array, off); off += g.attributes.position.array.length; if (uv) { uv.set(g.attributes.uv.array, uvOff); uvOff += g.attributes.uv.array.length; } g.dispose(); }
+  const out = new THREE.BufferGeometry(); out.setAttribute('position', new THREE.BufferAttribute(pos, 3)); out.setAttribute('normal', new THREE.BufferAttribute(norm, 3));
+  if (uv) out.setAttribute('uv', new THREE.BufferAttribute(uv, 2)); return out;
+}
+function makeMesh(THREE, name, geo, mat, pos) { const m = new THREE.Mesh(geo, mat); m.name = name; if (pos) m.position.set(...pos); m.castShadow = true; m.receiveShadow = true; return m; }
+function addCyl(THREE, parent, name, a, b, r, matB, matR) {
+  const g = new THREE.Group(), va = new THREE.Vector3(...a), vb = new THREE.Vector3(...b); g.name = name;
+  g.add(makeMesh(THREE, `${name}_BARREL`, cylGeo(THREE, a, va.clone().lerp(vb, 0.58).toArray(), r, 10), matB));
+  g.add(makeMesh(THREE, `${name}_ROD`, cylGeo(THREE, va.clone().lerp(vb, 0.42).toArray(), b, r * 0.55, 10), matR)); parent.add(g);
+}
+function buildDecalMat(THREE) {
+  const P = PALETTE, cv = document.createElement('canvas'); cv.width = 512; cv.height = 256;
+  const c = cv.getContext('2d'); c.textAlign = 'center'; c.textBaseline = 'middle';
+  c.font = 'italic 900 44px sans-serif'; c.lineWidth = 6; c.strokeStyle = P.INK_BROWN; c.fillStyle = P.UI_TEXT;
+  c.strokeText('SITEBUILD', 128, 64); c.fillText('SITEBUILD', 128, 64);
+  c.font = '900 40px sans-serif'; c.strokeStyle = P.UI_INK; c.strokeText('TC-500 · 50t', 384, 64); c.fillText('TC-500 · 50t', 384, 64);
+  c.save(); c.beginPath(); c.rect(0, 128, 512, 128); c.clip(); c.fillStyle = P.YELLOW_LT; c.fillRect(0, 128, 512, 128); c.fillStyle = P.UI_INK;
+  for (let x = -128; x < 640; x += 48) { c.beginPath(); c.moveTo(x, 256); c.lineTo(x + 24, 256); c.lineTo(x + 152, 128); c.lineTo(x + 128, 128); c.fill(); }
+  c.restore(); c.fillStyle = P.RUST; c.globalAlpha = 0.15;
+  for (let i = 0; i < 40; i++) c.fillRect(((i * 59 + 29) % 490) + 8, ((i * 37 + 17) % 235) + 8, 5 + (i % 9), 3 + (i % 5));
+  const tex = new THREE.CanvasTexture(cv); tex.colorSpace = THREE.SRGBColorSpace; tex.anisotropy = 4;
+  return new THREE.MeshStandardMaterial({ map: tex, transparent: true, roughness: 0.72, metalness: 0.18, polygonOffset: true, polygonOffsetFactor: -1 });
+}
+function decalPlane(THREE, w, h, [u0, v0, u1, v1], p, ry) {
+  const g = new THREE.PlaneGeometry(w, h), a = g.attributes.uv;
+  for (let i = 0; i < a.count; i++) a.setXY(i, u0 + a.getX(i) * (u1 - u0), v0 + a.getY(i) * (v1 - v0));
+  return g.rotateY(ry).translate(...p);
+}
+
+function buildCraneStudio(THREE, root) {
+  const std = (col, r = 0.56, m = 0.25, extra = {}) => new THREE.MeshStandardMaterial({ color: col, roughness: r, metalness: m, ...extra });
+  const mats = {
+    body: std(PALETTE.YELLOW, 0.45, 0.2), bodyDk: std(PALETTE.YELLOW_DK, 0.52, 0.22),
+    iron: std(PALETTE.IRON, 0.58, 0.48), steel: std(PALETTE.STEEL, 0.34, 0.78),
+    rust: std(PALETTE.RUST_DK, 0.74, 0.18), green: std(PALETTE.GREEN, 0.55, 0.22),
+    glass: std(PALETTE.GLASS, 0.14, 0.15, { transparent: true, opacity: 0.62 }),
+    warn: std(PALETTE.UI_WARN, 0.32, 0.25, { emissive: PALETTE.UI_WARN, emissiveIntensity: 0.45 }),
+    lamp: new THREE.MeshBasicMaterial({ color: PALETTE.SKY_LOW }), decal: buildDecalMat(THREE)
+  };
+  const partGroups = {};
+  for (const pm of PARTS_META) { const g = new THREE.Group(); g.name = `PART_${pm.id}`; g.userData.partId = pm.id; partGroups[pm.id] = g; }
+
+  const tParts = [cylGeo(THREE, [-0.18, 0, 0], [0.18, 0, 0], 0.48, 16)];
+  for (let i = 0; i < 14; i++) { const a = (i * Math.PI) / 7; tParts.push(cylGeo(THREE, [-0.16, Math.sin(a) * 0.495, Math.cos(a) * 0.495], [0.16, Math.sin(a) * 0.495, Math.cos(a) * 0.495], 0.036, 6)); }
+  const tGeo = mergeGeos(THREE, tParts), hGeo = cylGeo(THREE, [-0.2, 0, 0], [0.2, 0, 0], 0.28, 12);
+  const mkAxleSet = (gid, zs) => {
+    const d = new THREE.Object3D(), tIm = new THREE.InstancedMesh(tGeo, mats.iron, 4), hIm = new THREE.InstancedMesh(hGeo, mats.rust, 4);
+    tIm.name = `${gid}_TIRE`; hIm.name = `${gid}_HUB`; let wi = 0; const ax = [];
+    for (const z of zs) {
+      ax.push(cylGeo(THREE, [-1.18, 0.52, z], [1.18, 0.52, z], 0.12, 8));
+      for (const x of [-1.14, 1.14]) { d.position.set(x, 0.52, z); d.updateMatrix(); tIm.setMatrixAt(wi, d.matrix); hIm.setMatrixAt(wi, d.matrix); wi++; }
+    }
+    tIm.instanceMatrix.needsUpdate = hIm.instanceMatrix.needsUpdate = true; tIm.computeBoundingSphere(); hIm.computeBoundingSphere();
+    partGroups[gid].add(tIm, hIm, makeMesh(THREE, `${gid}_AXLES`, mergeGeos(THREE, ax), mats.iron));
+  };
+  mkAxleSet('wheelsFront', [-2.6, -1.1]); mkAxleSet('wheelsRear', [1.2, 2.55]);
+
+  partGroups.carrier.add(makeMesh(THREE, 'CRN_CARRIER_IRON', mergeGeos(THREE, [
+    extrudeProfile(THREE, [[-3.7, 0.58], [3.5, 0.58], [3.5, 0.96], [-3.7, 0.96]], 2.15, 0.03, 'x'),
+    cylGeo(THREE, [0, 0.94, 0.35], [0, 1.24, 0.35], 0.96, 18)
+  ]), mats.iron));
+  partGroups.intCarrierEng.add(makeMesh(THREE, 'CRN_INT_CARRIER_ENG', mergeGeos(THREE, [
+    extrudeProfile(THREE, [[-1.65, 0.65], [-0.45, 0.65], [-0.45, 1.25], [-1.65, 1.25]], 0.72, 0.02, 'x'),
+    cylGeo(THREE, [0, 0.72, -2.5], [0, 0.72, 2.5], 0.075, 10)
+  ]), mats.steel));
+  partGroups.carrierCab.add(
+    makeMesh(THREE, 'CRN_CAB_BODY', extrudeProfile(THREE, [[-3.72, 0.98], [-2.25, 0.98], [-2.25, 2.12], [-3.42, 2.12], [-3.74, 1.56]], 2.12, 0.03, 'x'), mats.body),
+    makeMesh(THREE, 'CRN_CAB_GLASS', extrudeProfile(THREE, [[-3.58, 1.48], [-2.34, 1.48], [-2.34, 2.04], [-3.36, 2.04]], 2.02, 0.02, 'x'), mats.glass)
+  );
+
+  const outBeams = [], outCyls = [];
+  for (const z of [-1.85, 1.9]) {
+    outBeams.push(extrudeProfile(THREE, [[-0.22, -0.14], [0.22, -0.14], [0.22, 0.14], [-0.22, 0.14]], 3.6, 0.015, 'z').rotateY(Math.PI * 0.5).translate(0, 0.72, z));
+    for (const sx of [-1.72, 1.72]) {
+      outBeams.push(cylGeo(THREE, [sx, 0.08, z], [sx, 0.78, z], 0.12, 10), cylGeo(THREE, [sx, 0.02, z], [sx, 0.1, z], 0.28, 12));
+      outCyls.push(cylGeo(THREE, [sx, 0.14, z], [sx, 0.72, z], 0.075, 8));
+    }
+    outCyls.push(cylGeo(THREE, [-1.6, 0.72, z], [1.6, 0.72, z], 0.055, 8));
+  }
+  partGroups.outriggers.add(makeMesh(THREE, 'CRN_OUTRIGGERS', mergeGeos(THREE, outBeams), mats.rust));
+  partGroups.intOutriggerCyl.add(makeMesh(THREE, 'CRN_INT_OUTRIGGER_CYL', mergeGeos(THREE, outCyls), mats.steel));
+  root.add(partGroups.wheelsFront, partGroups.wheelsRear, partGroups.carrier, partGroups.intCarrierEng, partGroups.carrierCab, partGroups.outriggers, partGroups.intOutriggerCyl);
+
+  const turret = new THREE.Group(); turret.name = 'CRN_TURRET'; turret.position.set(0, 1.24, 0.35);
+  const swRing = [cylGeo(THREE, [0, -0.16, 0], [0, 0.02, 0], 0.95, 24), cylGeo(THREE, [0.1, 1.26, 1.3], [0.85, 1.26, 1.3], 0.34, 14), cylGeo(THREE, [-0.65, 1.22, 1.15], [-0.05, 1.22, 1.15], 0.26, 12)];
+  for (let i = 0; i < 24; i++) { const a = (i * Math.PI * 2) / 24; swRing.push(cylGeo(THREE, [Math.cos(a) * 0.92, -0.07, Math.sin(a) * 0.92], [Math.cos(a) * 1.0, -0.07, Math.sin(a) * 1.0], 0.036, 6)); }
+  partGroups.intWinch.add(
+    makeMesh(THREE, 'CRN_INT_WINCH_SWING', mergeGeos(THREE, swRing), mats.steel),
+    makeMesh(THREE, 'CRN_INT_LMI_BOX', extrudeProfile(THREE, [[0.1, 0.4], [0.5, 0.4], [0.5, 0.9], [0.1, 0.9]], 0.36, 0.015, 'x').translate(-0.7, 0, 0), mats.green)
+  );
+
+  const deck = extrudeProfile(THREE, [[-1.12, -1.35], [1.12, -1.35], [1.18, 2.1], [-1.18, 2.1]], 0.3, 0.025, 'y');
+  const uCab = extrudeProfile(THREE, [[-0.95, 0.34], [0.55, 0.34], [0.5, 1.88], [-0.75, 1.88], [-1.02, 1.08]], 0.88, 0.025, 'x').translate(-0.68, 0, 0);
+  const uBox = extrudeProfile(THREE, [[-0.5, 0.34], [1.9, 0.34], [2.0, 1.18], [-0.45, 1.18]], 1.28, 0.03, 'x').translate(0.45, 0, 0);
+  const uIron = [cylGeo(THREE, [0.75, 1.18, 1.2], [0.78, 1.88, 1.3], 0.09, 8)];
+  for (const [a, b] of [[[-1.08, 1.56, 0.2], [-1.08, 1.56, 1.8]], [[1.08, 1.56, 0.2], [1.08, 1.56, 1.8]]]) uIron.push(cylGeo(THREE, a, b, 0.03, 6));
+  const lens = [cylGeo(THREE, [-0.95, 1.78, -0.82], [-0.95, 1.78, -0.88], 0.055, 8), cylGeo(THREE, [-0.45, 1.78, -0.82], [-0.45, 1.78, -0.88], 0.055, 8)];
+  const pi2 = Math.PI * 0.5;
+  const dt = makeMesh(THREE, 'CRN_DECALS_TURRET', mergeGeos(THREE, [decalPlane(THREE, 1.4, 0.34, [0.5, 0.5, 1, 1], [1.126, 0.78, 0.72], pi2), decalPlane(THREE, 1.4, 0.34, [0.5, 0.5, 1, 1], [-1.156, 0.78, 0.72], -pi2)]), mats.decal);
+  dt.castShadow = dt.receiveShadow = false;
+  partGroups.upperBody.add(
+    makeMesh(THREE, 'CRN_UPPER_BODY', mergeGeos(THREE, [deck, uCab, uBox]), mats.body),
+    makeMesh(THREE, 'CRN_UPPER_IRON', mergeGeos(THREE, uIron), mats.iron),
+    makeMesh(THREE, 'CRN_LIGHTS', mergeGeos(THREE, lens), mats.lamp),
+    makeMesh(THREE, 'CRN_BEACON', cylGeo(THREE, [-0.65, 1.88, 0.1], [-0.65, 2.04, 0.1], 0.075, 10), mats.warn), dt
+  );
+  const dcw = makeMesh(THREE, 'CRN_DECALS_CW', decalPlane(THREE, 1.42, 0.14, [0, 0, 1, 0.5], [0, 0.36, 2.566], 0), mats.decal); dcw.castShadow = dcw.receiveShadow = false;
+  partGroups.counterweight.add(makeMesh(THREE, 'CRN_COUNTERWEIGHT', extrudeProfile(THREE, [[-1.18, 1.6], [1.18, 1.6], [1.18, 2.3], [0.75, 2.52], [-0.75, 2.52], [-1.18, 2.3]], 0.96, 0.04, 'y'), mats.bodyDk, [0, 0.68, 0]), dcw);
+  turret.add(partGroups.intWinch, partGroups.upperBody, partGroups.counterweight);
+
+  const boomP = new THREE.Group(); boomP.name = 'CRN_BOOM_PIVOT'; boomP.position.set(0.18, 1.05, 0.85);
+  const db = makeMesh(THREE, 'CRN_DECALS_BOOM', mergeGeos(THREE, [decalPlane(THREE, 2.1, 0.3, [0, 0.5, 0.5, 1], [-0.316, 0.02, -3.4], -pi2), decalPlane(THREE, 2.1, 0.3, [0, 0.5, 0.5, 1], [0.316, 0.02, -3.4], pi2)]), mats.decal);
+  db.castShadow = db.receiveShadow = false;
+  partGroups.boomMain.add(
+    makeMesh(THREE, 'CRN_BOOM', extrudeProfile(THREE, [[0.3, -0.26], [-7.4, -0.22], [-7.4, 0.24], [0.3, 0.32]], 0.56, 0.03, 'x'), mats.body),
+    makeMesh(THREE, 'CRN_HOSES', mergeGeos(THREE, [hoseGeo(THREE, [[-0.22, -0.1, 0.3], [-0.36, -0.38, -0.45], [-0.42, -0.35, -1.2]]), hoseGeo(THREE, [[0.22, -0.1, 0.3], [0.36, -0.38, -0.45], [0.42, -0.35, -1.2]])]), mats.iron), db
+  );
+  addCyl(THREE, partGroups.boomMain, 'CRN_CYL_LUFF_L', [-0.42, -0.58, 0.05], [-0.42, -0.22, -2.55], 0.11, mats.iron, mats.steel);
+  addCyl(THREE, partGroups.boomMain, 'CRN_CYL_LUFF_R', [0.42, -0.58, 0.05], [0.42, -0.22, -2.55], 0.11, mats.iron, mats.steel);
+
+  partGroups.intTeleCyl.add(makeMesh(THREE, 'CRN_INT_TELE_CYL', mergeGeos(THREE, [
+    cylGeo(THREE, [0, 0, -0.2], [0, 0, -4.8], 0.12, 12),
+    cylGeo(THREE, [-0.15, 0, -5.0], [0.15, 0, -5.0], 0.19, 14),
+    cylGeo(THREE, [0, 0.2, -0.2], [0, 0.2, -6.4], 0.025, 6)
+  ]), mats.steel));
+
+  const stickP = new THREE.Group(); stickP.name = 'CRN_STICK_PIVOT'; stickP.position.set(0, 0, -5.2);
+  partGroups.boomTele.add(makeMesh(THREE, 'CRN_BOOM_TELE', mergeGeos(THREE, [extrudeProfile(THREE, [[0.2, -0.18], [-4.6, -0.15], [-4.6, 0.16], [0.2, 0.2]], 0.38, 0.02, 'x'), cylGeo(THREE, [-0.24, 0, -4.65], [0.24, 0, -4.65], 0.26, 14)]), mats.bodyDk));
+  addCyl(THREE, partGroups.boomTele, 'CRN_CYL_TELE', [0, 0.28, 0.4], [0, 0.22, -1.6], 0.085, mats.iron, mats.steel);
+  stickP.add(partGroups.boomTele);
+
+  const bp = new THREE.Group(); bp.name = 'CRN_BUCKET_PIVOT'; bp.position.set(0, -0.1, -4.65);
+  const hook = makeMesh(THREE, 'CRN_HOOK', mergeGeos(THREE, [extrudeProfile(THREE, [[-0.18, -0.25], [0.18, -0.25], [0.14, 0.18], [-0.14, 0.18]], 0.16, 0.02, 'x'), cylGeo(THREE, [0, -0.45, 0], [0, -0.22, 0], 0.06, 8)]), mats.rust, [0, -3.4, 0]);
+  hook.add(makeMesh(THREE, 'CRN_LOAD', extrudeProfile(THREE, [[-1.9, -0.2], [1.9, -0.2], [1.9, 0.2], [-1.9, 0.2]], 0.34, 0.02, 'x'), mats.steel, [0, -0.68, 0]));
+  partGroups.hookLoad.add(makeMesh(THREE, 'CRN_ROPE', cylGeo(THREE, [0, 0, 0], [0, -3.4, 0], 0.032, 8), mats.iron), hook);
+  bp.add(partGroups.hookLoad); stickP.add(bp); boomP.add(partGroups.boomMain, partGroups.intTeleCyl, stickP); turret.add(boomP); root.add(turret);
+
+  const origMats = new Map();
+  for (const pm of PARTS_META) partGroups[pm.id].traverse((o) => { if (o.isMesh) { o.userData.partId = pm.id; origMats.set(o, o.material); } });
+  boomP.rotation.x = 0.56; bp.rotation.x = -0.56;
+  return { turret, boomP, stickP, bp, hook, partGroups, mats, origMats };
+}
+
+function buildTurntableStage(THREE, scene) {
+  const g = new THREE.Group(); g.name = 'STUDIO_TURNTABLE';
+  const R = 5.55, zOff = -0.8, pxM = 512 / R;
+  const base = makeMesh(THREE, 'STAGE_BASE', new THREE.CylinderGeometry(R + 0.05, R + 0.35, 0.24, 48), new THREE.MeshStandardMaterial({ color: PALETTE.ASPHALT, roughness: 0.85, metalness: 0.15 }), [0, -0.12, zOff]);
+  base.castShadow = false;
+  const cv = document.createElement('canvas'); cv.width = 1024; cv.height = 1024;
+  const c = cv.getContext('2d'); c.translate(512, 512);
+  const grd = c.createRadialGradient(0, 0, 12, 0, 0, 495);
+  grd.addColorStop(0, hexToRgba(PALETTE.WATER, 0.22)); grd.addColorStop(0.78, hexToRgba(PALETTE.WATER, 0.08)); grd.addColorStop(1, hexToRgba(PALETTE.UI_INK, 0));
+  c.fillStyle = grd; c.beginPath(); c.arc(0, 0, 495, 0, Math.PI * 2); c.fill();
+  c.save(); c.beginPath(); c.arc(0, 0, Math.round(4.5 * pxM), 0, Math.PI * 2); c.clip();
+  c.strokeStyle = hexToRgba(PALETTE.STEEL, 0.2); c.lineWidth = 1;
+  for (let m = -4.5; m <= 4.5; m += 0.5) { const p = m * pxM; c.beginPath(); c.moveTo(p, -490); c.lineTo(p, 490); c.moveTo(-490, p); c.lineTo(490, p); c.stroke(); }
+  c.restore();
+  for (let k = 0; k < 8; k++) {
+    const a = (k * Math.PI) / 4, card = k % 2 === 0;
+    c.save(); c.strokeStyle = card ? hexToRgba(PALETTE.SKY_TOP, 0.55) : hexToRgba(PALETTE.STEEL, 0.48); c.lineWidth = card ? 2.5 : 1.6; if (!card) c.setLineDash([10, 8]);
+    c.beginPath(); c.moveTo(Math.cos(a) * 26, Math.sin(a) * 26); c.lineTo(Math.cos(a) * 484, Math.sin(a) * 484); c.stroke();
+    c.setLineDash([]); c.strokeStyle = card ? PALETTE.YELLOW_LT : PALETTE.SKY_LOW; c.lineWidth = card ? 4 : 3;
+    c.beginPath(); c.moveTo(Math.cos(a) * 432, Math.sin(a) * 432); c.lineTo(Math.cos(a) * 488, Math.sin(a) * 488); c.stroke(); c.restore();
+  }
+  [1, 2, 3, 4].forEach((m) => {
+    const rr = m * pxM;
+    c.save(); c.strokeStyle = m === 4 ? PALETTE.YELLOW_DK : hexToRgba(PALETTE.SKY_TOP, m === 3 ? 0.85 : 0.62); c.lineWidth = m === 4 ? 3 : 2.2; if (m < 4) c.setLineDash([12, 7]);
+    c.beginPath(); c.arc(0, 0, rr, 0, Math.PI * 2); c.stroke(); c.restore();
+    if (m <= 3) for (const sx of [rr, -rr]) {
+      c.fillStyle = PALETTE.UI_INK; c.fillRect(sx - 24, -15, 48, 30); c.strokeStyle = PALETTE.SKY_TOP; c.lineWidth = 1.5; c.strokeRect(sx - 24, -15, 48, 30);
+      c.fillStyle = PALETTE.SKY_LOW; c.font = 'bold 22px monospace'; c.textAlign = 'center'; c.textBaseline = 'middle'; c.fillText(`${m}m`, sx, 1);
+    }
+  });
+  c.strokeStyle = PALETTE.STEEL; c.lineWidth = 5; c.beginPath(); c.arc(0, 0, 486, 0, Math.PI * 2); c.stroke();
+  for (let i = 0; i < 72; i++) { const a = (i * Math.PI * 2) / 72, maj = i % 6 === 0, r0 = maj ? 454 : 470; c.strokeStyle = maj ? PALETTE.YELLOW_LT : PALETTE.STEEL; c.lineWidth = maj ? 3.5 : 1.8; c.beginPath(); c.moveTo(Math.cos(a) * r0, Math.sin(a) * r0); c.lineTo(Math.cos(a) * 486, Math.sin(a) * 486); c.stroke(); }
+  c.strokeStyle = PALETTE.YELLOW_LT; c.lineWidth = 2.5; c.beginPath(); c.arc(0, 0, 18, 0, Math.PI * 2); c.moveTo(-26, 0); c.lineTo(26, 0); c.moveTo(0, -26); c.lineTo(0, 26); c.stroke();
+  const drawMark = (cy, txt, col, dir) => {
+    c.fillStyle = PALETTE.UI_INK; c.fillRect(-94, cy - 20, 188, 40); c.strokeStyle = col; c.lineWidth = 2.5; c.strokeRect(-94, cy - 20, 188, 40);
+    c.fillStyle = col; c.font = 'bold 24px monospace'; c.textAlign = 'center'; c.textBaseline = 'middle'; c.fillText(txt, 0, cy + 1);
+    c.beginPath(); c.moveTo(0, cy + dir * 44); c.lineTo(-16, cy + dir * 24); c.lineTo(16, cy + dir * 24); c.closePath(); c.fill();
+  };
+  drawMark(-Math.round(3.65 * pxM), '-Z 车头', PALETTE.YELLOW_LT, -1);
+  drawMark(Math.round(3.65 * pxM), '+Z 车尾', PALETTE.SKY_LOW, 1);
+  c.fillStyle = PALETTE.YELLOW_LT; c.font = 'bold 24px monospace'; c.textAlign = 'center'; c.textBaseline = 'middle';
+  c.fillText('TC-500  48t / 480t.m  ALL-TERRAIN CRANE', 0, 444);
+  const tex = new THREE.CanvasTexture(cv); tex.colorSpace = THREE.SRGBColorSpace; tex.anisotropy = 4;
+  const disc = new THREE.Mesh(new THREE.CircleGeometry(R, 64), new THREE.MeshBasicMaterial({ map: tex, transparent: true, opacity: 0.88, depthWrite: false }));
+  disc.rotation.x = -Math.PI * 0.5; disc.position.set(0, 0.005, zOff); g.add(base, disc); scene.add(g);
+}
+// ===== END REGION: geo =====
+
+// ===== REGION: cards =====
+function uiPoly(ctx, pts, fill, stroke, lw = 1.5) {
+  ctx.beginPath(); pts.forEach(([x, y], i) => { if (i === 0) ctx.moveTo(x, y); else ctx.lineTo(x, y); });
+  ctx.closePath(); if (fill) { ctx.fillStyle = fill; ctx.fill(); } if (stroke) { ctx.strokeStyle = stroke; ctx.lineWidth = lw; ctx.stroke(); }
+}
+function uiArrow(ctx, x1, y1, x2, y2, col, label, lx, ly) {
+  const a = Math.atan2(y2 - y1, x2 - x1), hl = 7; ctx.save(); ctx.strokeStyle = col; ctx.fillStyle = col; ctx.lineWidth = 2;
+  ctx.beginPath(); ctx.moveTo(x1, y1); ctx.lineTo(x2, y2); ctx.stroke();
+  ctx.beginPath(); ctx.moveTo(x2, y2); ctx.lineTo(x2 - hl * Math.cos(a - 0.45), y2 - hl * Math.sin(a - 0.45)); ctx.lineTo(x2 - hl * Math.cos(a + 0.45), y2 - hl * Math.sin(a + 0.45)); ctx.closePath(); ctx.fill();
+  if (label) { ctx.font = 'bold 11px sans-serif'; ctx.fillText(label, lx ?? x2 + 4, ly ?? y2 + 4); } ctx.restore();
+}
+function uiCylCut(ctx, P, x1, y1, x2, y2) {
+  const a = Math.atan2(y2 - y1, x2 - x1), L = Math.hypot(x2 - x1, y2 - y1); ctx.save(); ctx.translate(x1, y1); ctx.rotate(a);
+  ctx.fillStyle = P.IRON; ctx.strokeStyle = P.STEEL; ctx.lineWidth = 1.5; ctx.fillRect(0, -6, L * 0.56, 12); ctx.strokeRect(0, -6, L * 0.56, 12);
+  ctx.fillStyle = P.UI_WARN; ctx.fillRect(2, -4, L * 0.34, 8); ctx.fillStyle = P.STEEL; ctx.fillRect(L * 0.36, -5, 6, 10);
+  ctx.fillStyle = P.SKY_LOW; ctx.fillRect(L * 0.42, -2.5, L * 0.58, 5); ctx.restore();
+}
+function uiWheelCut(ctx, P, x, y, r) {
+  ctx.beginPath(); ctx.arc(x, y, r, 0, Math.PI * 2); ctx.fillStyle = P.IRON; ctx.fill(); ctx.strokeStyle = P.STEEL; ctx.lineWidth = 2; ctx.stroke();
+  ctx.beginPath(); ctx.arc(x, y, r * 0.52, 0, Math.PI * 2); ctx.fillStyle = P.YELLOW_DK; ctx.fill();
+  ctx.beginPath(); ctx.arc(x, y, r * 0.22, 0, Math.PI * 2); ctx.fillStyle = P.IRON; ctx.fill();
+}
+function uiPlotBox(ctx, P, x, y, w, h, pts, col, xl, yl) {
+  ctx.strokeStyle = P.STEEL; ctx.lineWidth = 1.2; ctx.beginPath(); ctx.moveTo(x, y); ctx.lineTo(x, y + h); ctx.lineTo(x + w, y + h); ctx.stroke();
+  ctx.strokeStyle = col; ctx.lineWidth = 2.2; ctx.beginPath();
+  pts.forEach(([px, py], i) => { const sx = x + px * w, sy = y + h - py * h; if (i === 0) ctx.moveTo(sx, sy); else ctx.lineTo(sx, sy); });
+  ctx.stroke(); ctx.fillStyle = P.UI_TEXT; ctx.font = '9px monospace'; ctx.fillText(yl, x + 4, y + 10); ctx.fillText(xl, x + w - 42, y + h + 11);
+}
+function drawCardCanvas(cv, idx, t = 0) {
+  const ctx = cv?.getContext?.('2d'), P = PALETTE; if (!ctx) return;
+  ctx.save(); ctx.scale(2, 2);
+  ctx.fillStyle = P.UI_INK; ctx.fillRect(0, 0, 440, 168);
+  ctx.save(); ctx.globalAlpha = 0.22; ctx.strokeStyle = P.UI_PLATE; ctx.lineWidth = 1;
+  for (let x = 20; x < 440; x += 20) { ctx.beginPath(); ctx.moveTo(x, 0); ctx.lineTo(x, 168); ctx.stroke(); }
+  for (let y = 20; y < 168; y += 20) { ctx.beginPath(); ctx.moveTo(0, y); ctx.lineTo(440, y); ctx.stroke(); }
+  ctx.restore(); ctx.strokeStyle = P.STEEL; ctx.lineWidth = 1; ctx.strokeRect(4, 4, 432, 160);
+  ctx.fillStyle = P.UI_TEXT; ctx.font = '10px monospace'; ctx.fillText(`CRN · ${CARDS[idx].tag} · ${CARDS[idx].title}`, 12, 17);
+  if (idx === 0) {
+    const sw = Math.sin(t * 2.4) * 5;
+    uiPoly(ctx, [[46, 120], [154, 120], [144, 102], [58, 102]], P.YELLOW_DK, P.INK_BROWN, 1.5);
+    ctx.strokeStyle = P.YELLOW_LT; ctx.lineWidth = 6; ctx.beginPath(); ctx.moveTo(88, 102); ctx.lineTo(196, 36); ctx.stroke();
+    ctx.strokeStyle = P.STEEL; ctx.lineWidth = 2; ctx.beginPath(); ctx.moveTo(196, 36); ctx.lineTo(196 + sw, 94); ctx.stroke();
+    ctx.fillStyle = P.CONCRETE; ctx.fillRect(182 + sw, 94, 28, 14);
+    ctx.fillStyle = P.YELLOW_LT; ctx.font = 'bold 10px sans-serif'; ctx.fillText('幅度 R', 156, 128);
+    uiPlotBox(ctx, P, 248, 36, 170, 96, [[0.05, 0.92], [0.3, 0.62], [0.6, 0.36], [0.95, 0.22]], P.UI_WARN, '幅度 R(m)', '额定吊重(t)');
+    const u = 0.1 + ((t * 0.25) % 0.85), yv = 0.92 - u * 0.72;
+    ctx.fillStyle = P.YELLOW_LT; ctx.beginPath(); ctx.arc(248 + u * 170, 132 - yv * 96, 4, 0, Math.PI * 2); ctx.fill();
+    ctx.fillStyle = P.YELLOW_LT; ctx.font = '10px sans-serif'; ctx.fillText('10m→48t · 30m→16t (-75%)', 248, 152);
+  } else if (idx === 1) {
+    ctx.fillStyle = P.CONCRETE; ctx.fillRect(24, 126, 392, 16);
+    uiPoly(ctx, [[144, 88], [296, 88], [296, 106], [144, 106]], P.YELLOW, P.INK_BROWN, 1.5);
+    const dy = Math.sin(t * 3) * 2;
+    for (const [ox, tx] of [[144, 86], [296, 354]]) {
+      ctx.fillStyle = P.STEEL; ctx.fillRect(Math.min(ox, tx), 96, Math.abs(tx - ox), 7);
+      uiCylCut(ctx, P, tx, 96, tx, 124); ctx.fillStyle = P.IRON; ctx.fillRect(tx - 16, 120, 32, 6); uiArrow(ctx, tx, 130 + dy, tx, 144, P.GREEN);
+    }
+    uiWheelCut(ctx, P, 174, 112, 10); uiWheelCut(ctx, P, 266, 112, 10);
+    ctx.fillStyle = P.GREEN; ctx.font = 'bold 11px sans-serif'; ctx.fillText('支腿全伸离地卸荷 → 跨距扩大 2.8x 抗倾覆', 96, 46);
+    ctx.fillStyle = P.YELLOW_LT; ctx.font = 'bold 10px sans-serif'; ctx.fillText('支腿全跨距 7.2m', 175, 152);
+  } else {
+    const sw = Math.sin(t * 2.8) * Math.exp(-((t * 0.4) % 1) * 1.4) * 16;
+    uiPlotBox(ctx, P, 48, 38, 224, 96, [[0, 0.85], [0.15, 0.22], [0.3, 0.72], [0.45, 0.32], [0.6, 0.58], [0.75, 0.44], [0.95, 0.49]], P.SKY_LOW, '时间(s)', '摆角θ');
+    ctx.strokeStyle = P.STEEL; ctx.lineWidth = 2; ctx.beginPath(); ctx.moveTo(356, 36); ctx.lineTo(356 + sw, 102); ctx.stroke();
+    ctx.fillStyle = P.CONCRETE; ctx.fillRect(344 + sw, 102, 24, 14);
+    uiArrow(ctx, 324, 108, 344, 108, P.UI_WARN, '阻尼收敛', 292, 92);
+    ctx.fillStyle = P.YELLOW_LT; ctx.font = '10px sans-serif'; ctx.fillText('柔和启停回转 · 避免单摆离心失稳', 284, 148);
+  }
+  ctx.restore();
+}
+// ===== END REGION: cards =====
+
+// ===== REGION: lab =====
+function drawLabCanvas(cv, vals, res, animT = 0) {
+  const ctx = cv?.getContext?.('2d'), P = PALETTE; if (!ctx) return;
+  ctx.save(); ctx.scale(2, 2);
+  ctx.fillStyle = P.UI_INK; ctx.fillRect(0, 0, 420, 190);
+  ctx.strokeStyle = P.UI_PLATE; ctx.lineWidth = 1; ctx.beginPath(); ctx.moveTo(205, 8); ctx.lineTo(205, 182); ctx.stroke();
+  const gx = 220, gy = 26, gw = 182, gh = 128; ctx.strokeRect(gx, gy, gw, gh);
+  const bx = 34 + (res.reach - 8) * 5.2, sw = Math.sin(animT * 2.6) * Math.min(10, 1.5 + (res.loadPct / 100) * 6);
+  ctx.strokeStyle = P.YELLOW_LT; ctx.lineWidth = 5; ctx.beginPath(); ctx.moveTo(28, 126); ctx.lineTo(bx, 42); ctx.stroke();
+  ctx.strokeStyle = P.STEEL; ctx.lineWidth = 2; ctx.beginPath(); ctx.moveTo(bx, 42); ctx.lineTo(bx + sw, 98); ctx.stroke();
+  ctx.fillStyle = res.tipping ? P.UI_WARN : P.CONCRETE; ctx.fillRect(bx + sw - 11, 98, 22, 13);
+  ctx.fillStyle = res.tipping ? P.UI_WARN : P.GREEN; ctx.font = '11px monospace'; ctx.fillText(`额定 ${res.ratedT}t vs ${res.load}t`, 18, 168);
+  ctx.save(); ctx.globalAlpha = 0.16; ctx.fillStyle = P.GREEN; ctx.fillRect(gx, gy, 0.4 * gw, gh); ctx.fillStyle = P.UI_WARN; ctx.fillRect(gx + 0.65 * gw, gy, 0.35 * gw, gh); ctx.restore();
+  ctx.font = '10px sans-serif'; ctx.fillStyle = P.GREEN; ctx.fillText('■高额定区', gx + 4, gy - 6); ctx.fillStyle = P.UI_WARN; ctx.fillText('■力矩紧缩区', gx + 92, gy - 6);
+  ctx.strokeStyle = P.UI_WARN; ctx.lineWidth = 2.2; ctx.beginPath();
+  for (let i = 0; i <= 24; i++) { const t = i / 24, px = gx + t * gw, py = gy + gh - Math.min(1, (480 / (8 + t * 24)) / 62) * gh; if (i === 0) ctx.moveTo(px, py); else ctx.lineTo(px, py); }
+  ctx.stroke();
+  const cx = gx + ((res.reach - 8) / 24) * gw, cy = gy + gh - Math.min(1, res.load / 62) * gh;
+  ctx.strokeStyle = P.UI_TEXT; ctx.lineWidth = 1.5; ctx.beginPath(); ctx.arc(cx, cy, 7, 0, Math.PI * 2); ctx.stroke();
+  ctx.fillStyle = res.tipping ? P.UI_WARN : P.YELLOW_LT; ctx.beginPath(); ctx.arc(cx, cy, 4.5, 0, Math.PI * 2); ctx.fill();
+  ctx.fillStyle = P.UI_TEXT; ctx.font = '10px monospace'; ctx.fillText('实时参数关系曲线 · 数值为教学简化', gx + 4, gy + gh + 16);
+  ctx.restore();
+}
+// ===== END REGION: lab =====
+
+// ===== REGION: studio =====
+const DEF_CAM = { yaw: 0.72, pitch: 0.29, dist: 18.2, target: [0, 3.2, -1.8] };
+const EXP_CAM = { yaw: 0.78, pitch: 0.31, dist: 21.2, target: [0, 3.8, -1.8] };
+const ST = {
+  tab: 'struct', cardIdx: 0, params: LAB_DEF.controls.map((c) => c.def), explode: 0, explodeTarget: 0, xray: false, demo: false, pinsOn: true,
+  selId: null, yaw: DEF_CAM.yaw, pitch: DEF_CAM.pitch, dist: DEF_CAM.dist, distGoal: DEF_CAM.dist,
+  target: DEF_CAM.target.slice(), targetGoal: DEF_CAM.target.slice(), drag: null, userMoved: false,
+  readCards: new Set(), doneLabs: new Set(), rig: null, renderer: null, scene: null, camera: null, three: null,
+  dimMat: null, hiMat: null, xrayMatMap: new Map()
+};
+const SYNC_KEY = 'em_edu_read_v16', CARD_RE = /^(exc|loa|drl|gar|rol|crn)_[0-2]$/;
+const bc = typeof BroadcastChannel !== 'undefined' ? new BroadcastChannel('em_edu_sync') : null;
+function mergeSyncObj(d) { const p = d?.data || d; if (!p || typeof p !== 'object') return; if (Array.isArray(p.cards)) p.cards.forEach((c) => ST.readCards.add(c)); if (Array.isArray(p.labs)) p.labs.forEach((l) => ST.doneLabs.add(l)); }
+function loadSync() { try { mergeSyncObj(JSON.parse(localStorage.getItem(SYNC_KEY) || 'null')); } catch {} }
+function saveSync() {
+  loadSync();
+  const data = { cards: [...ST.readCards], labs: [...ST.doneLabs], updatedAt: Date.now() };
+  const msg = { type: 'em_edu_sync', data, cards: data.cards, labs: data.labs, updatedAt: data.updatedAt };
+  try { localStorage.setItem(SYNC_KEY, JSON.stringify(data)); } catch {}
+  try { bc?.postMessage?.(msg); } catch {}
+  try { if (window.opener && !window.opener.closed) window.opener.postMessage(msg, '*'); } catch {}
+  updateSyncBadge();
+}
+function markCardRead(idx) { ST.readCards.add(`${MACH_ID}_${idx}`); saveSync(); }
+function markLabDone() { ST.doneLabs.add(LAB_DEF.id); saveSync(); }
+function updateSyncBadge() { let total = 0; ST.readCards.forEach((k) => { if (CARD_RE.test(k)) total++; }); const el = document.getElementById('sync-badge'); if (el) el.textContent = `已读进度 ${total}/18` + (ST.doneLabs.size ? ` · 实验 ${ST.doneLabs.size}/6` : ''); }
+function syncNavLinks() { const p = new URLSearchParams(); if (ST.explodeTarget >= 0.45) p.set('view', 'exploded'); if (ST.xray) p.set('xray', '1'); if (ST.tab !== 'struct') p.set('tab', ST.tab); const qs = p.toString() ? `?${p.toString()}` : ''; document.querySelectorAll('.nav-chip[data-m]').forEach((a) => { a.href = `${a.dataset.m}.html${qs}`; }); }
+if (bc) bc.onmessage = (e) => { if (e?.data?.type === 'em_edu_sync' || e?.data?.cards) { mergeSyncObj(e.data); updateSyncBadge(); } };
+window.addEventListener('storage', (e) => { if (e.key === SYNC_KEY) { loadSync(); updateSyncBadge(); } });
+window.addEventListener('message', (e) => { if (e?.data?.type === 'em_edu_sync') { mergeSyncObj(e.data); updateSyncBadge(); } });
+function showToast(msg) { const el = document.getElementById('toast'); if (!el) return; el.textContent = msg; el.style.display = 'block'; clearTimeout(showToast._t); showToast._t = setTimeout(() => { el.style.display = 'none'; }, 2400); }
+const TTS_GOOD = /natural|neural|online|premium|enhanced|tingting|meijia|sinji|xiaoxiao|yunxi|yunjian|google\s*普通话/i;
+const TTS_BAD = /eddy|flo|grandma|grandpa|reed|rocko|sandy|shelley|compact|espeak/i;
+let cachedZhVoice = null;
+function pickZhVoice() {
+  try {
+    const vs = window.speechSynthesis?.getVoices?.() || [];
+    let best = null, bestSc = -1e9;
+    for (const v of vs) {
+      const lang = String(v.lang || '').toLowerCase(), name = String(v.name || '');
+      if (!lang.startsWith('zh') && !/chinese|mandarin|普通话|中文/i.test(name)) continue;
+      let sc = lang.includes('cn') || lang.includes('hans') ? 30 : 12;
+      if (TTS_GOOD.test(name)) sc += 60;
+      if (/natural|neural|online|premium|enhanced/i.test(name)) sc += 30;
+      if (TTS_BAD.test(name)) sc -= 120;
+      if (sc > bestSc) { bestSc = sc; best = v; }
+    }
+    cachedZhVoice = best;
+  } catch {}
+  return cachedZhVoice;
+}
+if (typeof window !== 'undefined' && 'speechSynthesis' in window) { pickZhVoice(); try { window.speechSynthesis.addEventListener?.('voiceschanged', pickZhVoice); } catch {} }
+function cleanSpeechText(s) {
+  return String(s || '').replace(/m³/g, '立方米').replace(/m²/g, '平方米').replace(/kPa/g, '千帕').replace(/MPa/g, '兆帕').replace(/kW/g, '千瓦').replace(/kN/g, '千牛').replace(/Hz/g, '赫兹').replace(/[·—–/]+/g, '，').replace(/\s+/g, ' ').trim();
+}
+function speakCard(c) {
+  try {
+    if (!('speechSynthesis' in window)) { showToast('当前环境无语音合成，请阅读文字说明'); return; }
+    const v = cachedZhVoice || pickZhVoice();
+    window.speechSynthesis.cancel();
+    const u = new SpeechSynthesisUtterance(cleanSpeechText(`${c.title}。${c.body} 冷知识：${c.fact}`));
+    u.lang = v?.lang || 'zh-CN'; if (v) u.voice = v;
+    u.rate = 1.04; u.pitch = 1.02; window.speechSynthesis.speak(u);
+  } catch {}
+}
+function renderJourneyBox() {
+  const leadCnt = JOURNEY_ROWS.filter((r) => r[2] === 'lead').length;
+  const rows = JOURNEY_ROWS.map(([p, name, role, task]) => {
+    const tag = role === 'lead' ? '<span class="badge badge-int">主力</span>' : (role === 'support' ? '<span class="badge badge-green">协同</span>' : '<span class="badge">后勤</span>');
+    return `<div class="j-row ${role === 'lead' ? 'is-lead' : ''}"><span class="j-code">${p}</span><span class="j-phase">${name}</span><span>${task}</span>${tag}</div>`;
+  }).join('');
+  return `<div class="box"><div class="sec-title"><span>P0–P7 工程参建历程</span><span class="badge badge-int">主力 ${leadCnt} 阶段 · 全程参建</span></div><div class="journey-list">${rows}</div></div>`;
+}
+function applyExplode(val) { ST.explode = val; if (!ST.rig) return; const amp = val * 1.45; for (const pm of PARTS_META) { const g = ST.rig.partGroups[pm.id]; if (g) g.position.set(pm.dir[0] * amp, pm.dir[1] * amp, pm.dir[2] * amp); } }
+function applyPartMaterials() {
+  const rig = ST.rig, T = ST.three; if (!rig || !T) return;
+  if (!ST.hiMat) ST.hiMat = new T.MeshStandardMaterial({ color: PALETTE.YELLOW_LT, emissive: PALETTE.YELLOW, emissiveIntensity: 0.42, roughness: 0.35, metalness: 0.2 });
+  if (!ST.dimMat) ST.dimMat = new T.MeshStandardMaterial({ color: PALETTE.STEEL, transparent: true, opacity: 0.22, roughness: 0.85, depthWrite: false });
+  for (const pm of PARTS_META) {
+    const g = rig.partGroups[pm.id], isSel = ST.selId === pm.id, isXray = ST.xray && (pm.id === 'upperBody' || pm.id === 'boomMain' || pm.id === 'carrierCab');
+    g.traverse((o) => {
+      if (!o.isMesh) return; const orig = rig.origMats.get(o);
+      if (isSel) { o.material = ST.hiMat; return; }
+      if (ST.selId && !isSel) { o.material = ST.dimMat; return; }
+      if (isXray && orig && (o.name === 'CRN_UPPER_BODY' || o.name === 'CRN_BOOM' || o.name === 'CRN_CAB_GLASS' || o.name.includes('DECAL'))) {
+        if (!ST.xrayMatMap.has(orig)) { const m = orig.clone(); m.transparent = true; m.opacity = 0.2; m.depthWrite = false; ST.xrayMatMap.set(orig, m); }
+        o.material = ST.xrayMatMap.get(orig);
+      } else if (orig) o.material = orig;
+    });
+  }
+}
+function focusPartTarget(id) {
+  if (!id || !ST.three || !ST.rig?.partGroups?.[id]) { const base = ST.explode > 0.45 ? EXP_CAM : DEF_CAM; ST.targetGoal = base.target.slice(); ST.distGoal = base.dist; return; }
+  const box = new ST.three.Box3().setFromObject(ST.rig.partGroups[id]); if (box.isEmpty()) return;
+  const c = box.getCenter(new ST.three.Vector3()), sz = box.getSize(new ST.three.Vector3()).length();
+  ST.targetGoal = [c.x, c.y, c.z]; ST.distGoal = Math.max(6.0, Math.min(DEF_CAM.dist * 1.15, Math.max(sz * 2.0, DEF_CAM.dist * 0.52)));
+}
+function selectPart(id) {
+  ST.selId = ST.selId === id ? null : id; applyPartMaterials(); focusPartTarget(ST.selId);
+  if (ST.selId) { const pm = PARTS_META.find((p) => p.id === ST.selId); if (pm) showToast(`${pm.name} · ${pm.spec}`); if (ST.tab !== 'struct') switchTab('struct'); else renderPanel(); } else renderPanel();
+  updateTelemetry(); syncProbe();
+}
+function resetView() {
+  const base = ST.explode > 0.45 ? EXP_CAM : DEF_CAM;
+  ST.selId = null; ST.yaw = base.yaw; ST.pitch = base.pitch; ST.targetGoal = base.target.slice(); ST.distGoal = base.dist; ST.userMoved = false;
+  if (window.matchMedia?.('(prefers-reduced-motion: reduce)')?.matches) { ST.target = base.target.slice(); ST.dist = base.dist; }
+  applyPartMaterials(); if (ST.tab === 'struct') renderPanel(); syncCamera(); updatePins(); updateTelemetry(); syncProbe();
+}
+function syncCamera() { if (!ST.camera) return; const [tx, ty, tz] = ST.target, cp = Math.cos(ST.pitch); ST.camera.position.set(tx + Math.sin(ST.yaw) * cp * ST.dist, ty + Math.sin(ST.pitch) * ST.dist, tz + Math.cos(ST.yaw) * cp * ST.dist); ST.camera.lookAt(tx, ty, tz); }
+function updatePins() {
+  const wrap = document.getElementById('pins'), cv = document.getElementById('stage'); if (!wrap || !cv || !ST.camera || !ST.rig) return;
+  if (!(ST.pinsOn && (ST.explode > 0.12 || ST.selId !== null))) { wrap.style.display = 'none'; return; }
+  wrap.style.display = 'block';
+  const w = cv.clientWidth || 800, h = cv.clientHeight || 600, T = ST.three, box = new T.Box3(), vec = new T.Vector3(), pins = [];
+  PARTS_META.forEach((pm, i) => {
+    const g = ST.rig.partGroups[pm.id]; if (!g) return;
+    box.setFromObject(g); if (box.isEmpty()) return; box.getCenter(vec).project(ST.camera); if (vec.z > 1) return;
+    const sx = (vec.x * 0.5 + 0.5) * w, sy = (-vec.y * 0.5 + 0.5) * h;
+    if (sx < 30 || sx > w - 30 || sy < 50 || sy > h - 68) return;
+    pins.push({ id: pm.id, idx: i + 1, name: pm.name, internal: pm.internal, sx: Math.max(66, Math.min(w - 76, sx)), sy: Math.max(58, Math.min(h - 76, sy)) });
+  });
+  pins.sort((a, b) => a.sy - b.sy);
+  for (let i = 0; i < pins.length; i++) { for (let j = 0; j < i; j++) if (Math.abs(pins[i].sx - pins[j].sx) < 118 && pins[i].sy - pins[j].sy < 24) pins[i].sy = pins[j].sy + 24; pins[i].sy = Math.min(h - 74, pins[i].sy); }
+  wrap.innerHTML = pins.map((p) => `<button type="button" data-pid="${p.id}" class="pin-btn ${p.internal ? 'is-int' : ''} ${ST.selId === p.id ? 'is-sel' : ''}" style="left:${Math.round(p.sx)}px;top:${Math.round(p.sy)}px">${p.idx}. ${p.name}</button>`).join('');
+  wrap.querySelectorAll('.pin-btn').forEach((b) => { b.onclick = () => selectPart(b.dataset.pid); });
+}
+function updateTelemetry() {
+  const el = document.getElementById('tel-state'); if (!el) return;
+  const pct = Math.round(ST.explode * 100), pm = ST.selId ? PARTS_META.find((p) => p.id === ST.selId) : null, info = ST.renderer?.info?.render;
+  el.textContent = `爆炸 ${pct}%${ST.xray ? ' · 透视' : ''}${ST.demo ? ' · 演示中' : ''}${pm ? ` · 聚焦: ${pm.name}` : ''}${info ? ` · ${info.calls} calls / ${(info.triangles / 1000).toFixed(1)}k tris` : ''}`;
+}
+function syncProbe() {
+  const b = document.body.dataset; b.errs = JSON.stringify(window.__ERRS.slice(0, 6)); b.banner = (document.getElementById('err-banner')?.textContent || '').trim();
+  const info = ST.renderer?.info?.render;
+  b.stats = JSON.stringify({ machine: MACH_ID, parts: PARTS_META.length, internalParts: PARTS_META.filter((p) => p.internal).length, explode: +ST.explode.toFixed(2), xray: ST.xray, demo: ST.demo, tab: ST.tab, selId: ST.selId, readCards: ST.readCards.size, doneLabs: ST.doneLabs.size, phases: JOURNEY_ROWS.length, ttsVoice: (cachedZhVoice || pickZhVoice())?.name || '', drawCalls: info?.calls || 0, triangles: info?.triangles || 0 });
+}
+// ===== END REGION: studio =====
+
+// ===== REGION: ui =====
+function renderPanel() {
+  const body = document.getElementById('tab-body'); if (!body) return;
+  if (ST.tab === 'struct') {
+    const sel = ST.selId ? PARTS_META.find((p) => p.id === ST.selId) : null;
+    const head = sel
+      ? `<div class="box box-hi"><div class="sec-title"><span>${sel.name}</span><span class="badge ${sel.internal ? 'badge-int' : ''}">${sel.internal ? '内部隐藏总成' : sel.sys}</span></div><div style="font-size:12px;color:var(--yellow-lt);margin-bottom:4px">${sel.spec}</div><div style="font-size:12px;margin-bottom:6px">${sel.role}</div><div class="fact-box">巡检提示：${sel.tip}</div><button id="btn-part-reset" class="btn" type="button" style="margin-top:6px;padding:3px 9px;font-size:11px">↺ 重置视角</button></div>`
+      : `<div class="box"><div class="sec-title"><span>3D 结构拆解指南</span><span class="badge badge-int">含 4 组内部总成</span></div><div style="font-size:12px">开启<b>「外壳透视」</b>可穿透箱形主臂与上车罩壳，直视臂内长行程伸缩油缸、双卷扬滚筒与力矩限制盒。</div></div>`;
+    const groups = [...new Set(PARTS_META.map((p) => p.sys))].map((sys) => {
+      const items = PARTS_META.map((p, i) => ({ p, i })).filter((x) => x.p.sys === sys).map(({ p, i }) => `<button type="button" class="part-item ${ST.selId === p.id ? 'is-sel' : ''}" data-pid="${p.id}"><div><b>${i + 1}. ${p.name}</b><span class="part-sub">${p.spec}</span></div>${p.internal ? '<span class="badge badge-int">内部</span>' : ''}</button>`).join('');
+      return `<div class="box"><div class="sec-title"><span>${sys}</span></div><div class="part-list">${items}</div></div>`;
+    }).join('');
+    body.innerHTML = head + groups;
+    body.querySelectorAll('.part-item').forEach((b) => { b.onclick = () => selectPart(b.dataset.pid); });
+    const pr = body.querySelector('#btn-part-reset'); if (pr) pr.onclick = resetView;
+  } else if (ST.tab === 'cards') {
+    markCardRead(ST.cardIdx); const c = CARDS[ST.cardIdx];
+    const btns = CARDS.map((k, i) => `<button type="button" class="btn ${i === ST.cardIdx ? 'is-on' : ''}" data-ci="${i}">${ST.readCards.has(`${MACH_ID}_${i}`) ? '✓ ' : ''}${k.tag}</button>`).join('');
+    body.innerHTML = `<div class="card-tabs">${btns}</div><div class="box"><div class="sec-title"><span>${c.title}</span><span class="badge">${c.src}</span></div><canvas id="card-cv" class="cv-frame" width="880" height="336"></canvas><p style="font-size:13px;margin:8px 0">${c.body}</p><div class="fact-box"><b>冷知识：</b>${c.fact}</div><div style="display:flex;justify-content:space-between;gap:8px;margin-top:10px"><button id="btn-speak" class="btn" type="button">🔊 语音朗读</button><button id="btn-go-lab" class="btn btn-primary" type="button">去力矩实验验证 →</button></div></div>`;
+    body.querySelectorAll('[data-ci]').forEach((b) => { b.onclick = () => { ST.cardIdx = Number(b.dataset.ci); renderPanel(); }; });
+    body.querySelector('#btn-go-lab').onclick = () => switchTab('lab');
+    body.querySelector('#btn-speak').onclick = () => speakCard(c);
+    drawCardCanvas(body.querySelector('#card-cv'), ST.cardIdx, performance.now() * 0.001);
+  } else if (ST.tab === 'lab') {
+    markLabDone(); const res = LAB_DEF.calc(ST.params);
+    const pres = LAB_DEF.presets.map((p, i) => `<button type="button" class="btn lab-pre" data-pi="${i}">${p.name}</button>`).join('');
+    const ctrls = LAB_DEF.controls.map((c, i) => `<div style="display:flex;align-items:center;gap:8px;margin-top:6px"><label for="lab-c${i}" style="font-size:11px;min-width:102px">${c.label}</label><input id="lab-c${i}" type="range" min="${c.min}" max="${c.max}" step="${c.step}" value="${ST.params[i]}" style="flex:1;accent-color:var(--yellow)"></div>`).join('');
+    body.innerHTML = `<div class="box"><div class="sec-title"><span>${LAB_DEF.title}</span><span class="badge">数值为教学简化</span></div><div style="display:flex;gap:6px;flex-wrap:wrap;margin-bottom:8px">${pres}</div><canvas id="lab-cv" class="cv-frame" width="840" height="380"></canvas>${ctrls}<div id="lab-res" style="font-size:12px;color:var(--yellow-lt);font-weight:700;margin-top:6px">${res.text}</div><div id="lab-note" class="fact-box" style="margin-top:6px">${res.note}</div></div>`;
+    const refreshLab = () => { const r = LAB_DEF.calc(ST.params); body.querySelector('#lab-res').textContent = r.text; body.querySelector('#lab-note').textContent = r.note; drawLabCanvas(body.querySelector('#lab-cv'), ST.params, r, performance.now() * 0.001); };
+    LAB_DEF.controls.forEach((_, i) => { body.querySelector(`#lab-c${i}`).oninput = (e) => { ST.params[i] = Number(e.target.value); markLabDone(); refreshLab(); }; });
+    body.querySelectorAll('.lab-pre').forEach((b) => { b.onclick = () => { ST.params = LAB_DEF.presets[Number(b.dataset.pi)].vals.slice(); LAB_DEF.controls.forEach((_, i) => { body.querySelector(`#lab-c${i}`).value = String(ST.params[i]); }); markLabDone(); refreshLab(); }; });
+    refreshLab();
+  } else {
+    const cells = SPEC_ROWS.map(([k, v]) => `<div class="spec-cell"><div class="spec-k">${k}</div><div class="spec-v">${v}</div></div>`).join('');
+    body.innerHTML = `<div class="box"><div class="sec-title"><span>关键规格参数</span><span class="badge">数值为教学简化</span></div><div class="spec-grid">${cells}</div></div>` + renderJourneyBox() + `<div class="box"><div class="sec-title"><span>主游戏操作速查</span></div><div style="font-size:12px;line-height:1.6">• <b>6</b> 键或双击吊车接管 · <b>A/D</b> 柔和回转 · <b>↑/↓</b> 变幅仰角<br>• <b>←/→</b> 伸缩副臂 · <b>R/F</b> 收放吊钩 · <b>空格</b> 放梁就位</div></div>`;
+  }
+}
+function switchTab(t) { ST.tab = t; document.querySelectorAll('.tab-btn').forEach((b) => b.classList.toggle('is-on', b.dataset.tab === t)); syncNavLinks(); renderPanel(); syncProbe(); }
+function setExplodeTarget(v) { ST.explodeTarget = Math.min(1, Math.max(0, Number(v) || 0)); if (ST.explodeTarget > 0.02 && ST.demo) { ST.demo = false; document.getElementById('btn-demo')?.classList.remove('is-on'); } document.getElementById('rng-explode').value = String(Math.round(ST.explodeTarget * 100)); document.getElementById('lbl-explode').textContent = `${Math.round(ST.explodeTarget * 100)}%`; syncNavLinks(); }
+function bindControls() {
+  document.querySelectorAll('.tab-btn').forEach((b) => { b.onclick = () => switchTab(b.dataset.tab); });
+  document.querySelectorAll('.nav-chip[data-m]').forEach((a) => { a.onclick = () => saveSync(); });
+  document.getElementById('rng-explode').oninput = (e) => setExplodeTarget(Number(e.target.value) / 100);
+  document.querySelectorAll('.exp-pre').forEach((b) => { b.onclick = () => setExplodeTarget(Number(b.dataset.v)); });
+  document.getElementById('btn-xray').onclick = (e) => { ST.xray = !ST.xray; e.currentTarget.classList.toggle('is-on', ST.xray); applyPartMaterials(); syncNavLinks(); updateTelemetry(); syncProbe(); };
+  document.getElementById('btn-demo').onclick = (e) => { ST.demo = !ST.demo; e.currentTarget.classList.toggle('is-on', ST.demo); if (ST.demo) setExplodeTarget(0); updateTelemetry(); syncProbe(); };
+  document.getElementById('btn-pins').onclick = (e) => { ST.pinsOn = !ST.pinsOn; e.currentTarget.classList.toggle('is-on', ST.pinsOn); updatePins(); };
+  document.getElementById('btn-reset').onclick = resetView;
+  document.getElementById('btn-back').onclick = () => { saveSync(); if (window.opener && !window.opener.closed) { try { window.opener.focus(); } catch {} window.close(); } setTimeout(() => { location.href = '../index.html'; }, 80); };
+  const cv = document.getElementById('stage'); let downPt = null;
+  cv.addEventListener('pointerdown', (e) => { cv.setPointerCapture?.(e.pointerId); ST.drag = { x: e.clientX, y: e.clientY, pan: e.shiftKey || e.button === 2 }; downPt = { x: e.clientX, y: e.clientY }; ST.userMoved = true; });
+  cv.addEventListener('pointermove', (e) => {
+    if (!ST.drag) return; const dx = e.clientX - ST.drag.x, dy = e.clientY - ST.drag.y; ST.drag.x = e.clientX; ST.drag.y = e.clientY;
+    if (ST.drag.pan) { const s = ST.dist * 0.0014; ST.target[0] -= Math.cos(ST.yaw) * dx * s; ST.target[1] = Math.min(5.0, Math.max(0.2, ST.target[1] + dy * s)); ST.targetGoal = ST.target.slice(); }
+    else { ST.yaw -= dx * 0.007; ST.pitch = Math.min(1.25, Math.max(0.05, ST.pitch + dy * 0.006)); }
+    syncCamera();
+  });
+  cv.addEventListener('pointerup', (e) => {
+    const moved = downPt ? Math.hypot(e.clientX - downPt.x, e.clientY - downPt.y) : 99; ST.drag = null;
+    if (moved < 5 && ST.three && ST.camera && ST.rig) {
+      const rect = cv.getBoundingClientRect(), T = ST.three, rc = new T.Raycaster(), ndc = new T.Vector2(((e.clientX - rect.left) / rect.width) * 2 - 1, -((e.clientY - rect.top) / rect.height) * 2 + 1);
+      rc.setFromCamera(ndc, ST.camera); const hits = rc.intersectObjects(Object.values(ST.rig.partGroups), true);
+      if (hits.length) selectPart(hits[0].object.userData.partId);
+    }
+  });
+  cv.addEventListener('contextmenu', (e) => e.preventDefault());
+  cv.addEventListener('wheel', (e) => { e.preventDefault(); ST.userMoved = true; ST.dist = Math.min(28, Math.max(5.5, ST.dist * (1 + Math.sign(e.deltaY) * 0.1))); ST.distGoal = ST.dist; syncCamera(); }, { passive: false });
+  window.addEventListener('keydown', (e) => { if (e.code === 'KeyE') setExplodeTarget(ST.explodeTarget > 0.5 ? 0 : 0.95); else if (e.code === 'KeyX') document.getElementById('btn-xray').click(); else if (e.code === 'Space') { e.preventDefault(); document.getElementById('btn-demo').click(); } else if (e.code === 'KeyR') resetView(); });
+}
+
+async function init() {
+  loadSync(); updateSyncBadge();
+  const qs = new URLSearchParams(location.search);
+  const initTab = qs.get('tab'); if (initTab && ['struct', 'cards', 'lab', 'spec'].includes(initTab)) ST.tab = initTab;
+  if (qs.get('view') === 'exploded') { ST.explode = ST.explodeTarget = 0.95; ST.dist = ST.distGoal = EXP_CAM.dist; ST.target = EXP_CAM.target.slice(); ST.targetGoal = EXP_CAM.target.slice(); ST.yaw = EXP_CAM.yaw; ST.pitch = EXP_CAM.pitch; }
+  if (qs.get('xray') === '1') ST.xray = true; if (qs.get('demo') === '1') ST.demo = true;
+  bindControls(); if (ST.xray) document.getElementById('btn-xray').classList.add('is-on'); if (ST.demo) document.getElementById('btn-demo').classList.add('is-on');
+  setExplodeTarget(ST.explodeTarget); switchTab(ST.tab);
+
+  let THREE;
+  try { THREE = await import('three'); } catch (err) {
+    const eb = document.getElementById('err-banner'); eb.textContent = '需要联网加载 three.js，请检查网络后刷新重试。'; eb.style.display = 'block';
+    window.__ERRS.push('three-import:' + String(err)); syncProbe(); return;
+  }
+  ST.three = THREE;
+  const cv = document.getElementById('stage'), wrap = document.getElementById('stage-wrap');
+  const renderer = new THREE.WebGLRenderer({ canvas: cv, antialias: true, alpha: true });
+  renderer.setPixelRatio(Math.min(2, window.devicePixelRatio || 1)); renderer.shadowMap.enabled = true; renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+  renderer.toneMapping = THREE.ACESFilmicToneMapping; renderer.toneMappingExposure = 1.08; ST.renderer = renderer;
+  const scene = new THREE.Scene(); ST.scene = scene;
+  const camera = new THREE.PerspectiveCamera(40, 1, 0.2, 140); ST.camera = camera;
+  const key = new THREE.DirectionalLight(PALETTE.SKY_WARM, 2.35); key.position.set(11, 16, 12); key.castShadow = true;
+  key.shadow.mapSize.set(2048, 2048); key.shadow.bias = -0.0005; Object.assign(key.shadow.camera, { left: -11, right: 11, top: 13, bottom: -11, near: 2, far: 44 });
+  scene.add(key, new THREE.DirectionalLight(PALETTE.SKY_TOP, 0.95).translateX(-11).translateY(9).translateZ(-11), new THREE.HemisphereLight(PALETTE.SKY_LOW, PALETTE.IRON, 1.15));
+  buildTurntableStage(THREE, scene);
+  const crnRoot = new THREE.Group(); crnRoot.name = 'CRN_ROOT'; scene.add(crnRoot);
+  ST.rig = buildCraneStudio(THREE, crnRoot); applyExplode(ST.explode); applyPartMaterials();
+  const onResize = () => { const w = wrap.clientWidth || 800, h = wrap.clientHeight || 600; renderer.setSize(w, h, false); camera.aspect = w / h; camera.updateProjectionMatrix(); };
+  onResize(); window.addEventListener('resize', onResize); syncCamera();
+
+  const reduced = window.matchMedia?.('(prefers-reduced-motion: reduce)')?.matches;
+  let last = performance.now(), tAcc = 0, uiTick = 0;
+  function frame(now) {
+    const dt = Math.min(0.05, (now - last) / 1000); last = now; tAcc += dt;
+    if (Math.abs(ST.explode - ST.explodeTarget) > 0.002) { applyExplode(ST.explode + (ST.explodeTarget - ST.explode) * Math.min(1, dt * 8)); if (ST.selId) focusPartTarget(ST.selId); }
+    let camDirty = false; const ck = Math.min(1, dt * 6);
+    for (let i = 0; i < 3; i++) { const d = ST.targetGoal[i] - ST.target[i]; if (Math.abs(d) > 0.002) { ST.target[i] += d * ck; camDirty = true; } }
+    if (Math.abs(ST.distGoal - ST.dist) > 0.01) { ST.dist += (ST.distGoal - ST.dist) * ck; camDirty = true; }
+    if (ST.demo) {
+      ST.rig.turret.rotation.y = Math.sin(tAcc * 0.65) * 0.45; const lf = 0.56 + Math.sin(tAcc * 0.9) * 0.16;
+      ST.rig.boomP.rotation.x = lf; ST.rig.bp.rotation.x = -lf + Math.cos(tAcc * 1.4) * 0.08;
+      ST.rig.stickP.position.z = -5.2 - (0.5 - 0.5 * Math.cos(tAcc * 0.7)) * 1.2; ST.rig.hook.rotation.z = Math.sin(tAcc * 2.2) * 0.12;
+    } else {
+      ST.rig.turret.rotation.y *= Math.max(0, 1 - dt * 4); ST.rig.boomP.rotation.x += (0.56 - ST.rig.boomP.rotation.x) * Math.min(1, dt * 4);
+      ST.rig.bp.rotation.x += (-0.56 - ST.rig.bp.rotation.x) * Math.min(1, dt * 4); ST.rig.stickP.position.z += (-5.2 - ST.rig.stickP.position.z) * Math.min(1, dt * 4);
+      ST.rig.hook.rotation.z *= Math.max(0, 1 - dt * 4);
+      if (!ST.userMoved && !ST.selId && !reduced && ST.explode < 0.05) { ST.yaw += dt * 0.14; camDirty = true; }
+    }
+    if (camDirty) syncCamera();
+    ST.rig.mats.warn.emissiveIntensity = 0.35 + Math.max(0, Math.sin(tAcc * 5.2)) * 0.7;
+    if (!reduced) { if (ST.tab === 'cards') drawCardCanvas(document.getElementById('card-cv'), ST.cardIdx, tAcc); else if (ST.tab === 'lab') drawLabCanvas(document.getElementById('lab-cv'), ST.params, LAB_DEF.calc(ST.params), tAcc); }
+    renderer.render(scene, camera);
+    if (++uiTick % 3 === 0) { updatePins(); updateTelemetry(); syncProbe(); }
+    requestAnimationFrame(frame);
+  }
+  renderer.render(scene, camera); updatePins(); updateTelemetry(); syncProbe(); requestAnimationFrame(frame);
+}
+init();
+// ===== END REGION: ui =====
+</script>
+</body>
+</html>

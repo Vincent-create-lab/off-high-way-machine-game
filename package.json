@@ -1,0 +1,26 @@
+{
+  "name": "engineering-machinery-supermarket",
+  "version": "2.1.0",
+  "private": true,
+  "type": "module",
+  "description": "工程机械·超市建造（交互式科普）v2.0",
+  "scripts": {
+    "dev": "vite",
+    "gen:icons": "node scripts/gen-pwa-icons.mjs",
+    "build": "node scripts/gen-pwa-icons.mjs && vite build",
+    "build:single": "vite build --config vite.single.config.js",
+    "preview": "vite preview",
+    "lint:rules": "node scripts/lint-rules.mjs",
+    "test": "vitest run",
+    "verify:v2": "bash ops/verify-v2.sh"
+  },
+  "dependencies": {
+    "three": "0.170.0"
+  },
+  "devDependencies": {
+    "vite": "^6.0.0",
+    "vite-plugin-pwa": "^0.21.1",
+    "vite-plugin-singlefile": "^2.0.3",
+    "vitest": "^2.1.0"
+  }
+}
