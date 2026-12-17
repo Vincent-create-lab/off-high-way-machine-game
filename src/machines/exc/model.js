@@ -15,21 +15,31 @@ import {
 const IS_BUCKET_VIEW = typeof location !== 'undefined' && new URLSearchParams(location.search).get('bucket') === '1';
 
 const EXC_CFG = {
-  SPAWN: [3.0, 0, 13.5],
-  YAW0: 0.25,
+  SPAWN: [-12.0, 0, -2.5],
+  YAW0: 0,
   CAP: 1.0,
   DIG_YAW: 0,
-  DUMP_YAW: -0.78,
-  BF_A: -0.68,
-  BF_B: -0.12,
+  DUMP_YAW: 2.85,
+  BF_A: -0.55,
+  BF_B: 0.55,
   PERIM: 7.2 + 2 * Math.PI * 0.33,
   ACCEL: 1.2,
   MAX_V: 1.6,
   DECEL: 2.0,
   STEER_YAW: 0.5,
   CTRL_KEYS: ['KeyW', 'KeyS', 'KeyA', 'KeyD', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'Space', 'Enter'],
-  STAGE_ZH: { IDLE: '待命', DIG_LOWER: '挖·下斗', DIG_CURL: '挖·收斗', SWING_DUMP: '装·回转', DUMP: '装·卸土', BACKFILL: '回填平整' }
+  STAGE_ZH: { IDLE: '待命', GARAGE_STANDBY: '车库待机', DIG_LOWER: '挖·下斗', DIG_CURL: '挖·收斗', SWING_DUMP: '装·回转', DUMP: '装·卸土', BACKFILL: '回填平整', MOVE_STATION: '沿坑移位' }
 };
+
+const EXC_STATIONS_BY_PHASE = [
+  [[-12.0, -2.5, 0, 2.85], [16.5, -2.5, 0, -2.85], [-19.5, -11.5, -Math.PI * 0.5, 2.45]],
+  [[-12.0, -2.5, 0, 2.85], [16.5, -2.5, 0, -2.85], [-19.5, -11.5, -Math.PI * 0.5, 2.45]],
+  [[16.5, -2.5, 0, -2.85], [-12.0, -2.5, 0, 2.85]],
+  [[-12.0, -2.5, 0, 2.85], [16.5, -2.5, 0, -2.85]],
+  [[-19.8, -6.0, -Math.PI * 0.5, 2.35]],
+  [[-19.8, -6.0, -Math.PI * 0.5, 2.35]],
+  [[-14.5, 2.0, 0, 2.65]]
+];
 
 function updateTrackShoes(im, phase, dummy) {
   const r = 0.33;
@@ -479,6 +489,9 @@ export function buildExcModule() {
     hudT: 0,
     loadM3: 0,
     scoops: 0,
+    stationIdx: 0,
+    aiPath: null,
+    aiWpIdx: 0,
     totalDug: 0,
     totalDumped: 0,
     reach: 4.5,
@@ -539,6 +552,7 @@ export function buildExcModule() {
     const bs = window.EM.phys.contacts.bucketSphere;
     const give = Math.min(excSt.loadM3, amount);
     window.EM.world.deposit(bs.center[0], bs.center[2], 1.3, give);
+    window.EM?.workflow?.produceSpoil?.(give, bs.center[0], bs.center[2]);
     excSt.loadM3 -= give;
     excSt.totalDumped += give;
     return give;
@@ -546,6 +560,12 @@ export function buildExcModule() {
 
   function isImmobileDuringWork() {
     return excSt.stage === 'DIG_LOWER' || excSt.stage === 'DIG_CURL';
+  }
+
+  function activeExcStation() {
+    const pi = Math.min(EXC_STATIONS_BY_PHASE.length - 1, Math.max(0, window.EM?.ai?.getPhase?.()?.idx || 0));
+    const list = EXC_STATIONS_BY_PHASE[pi] || EXC_STATIONS_BY_PHASE[0];
+    return list[excSt.stationIdx % list.length];
   }
 
   function stepAI(dt) {
@@ -567,15 +587,23 @@ export function buildExcModule() {
         aimAndSolve(4.2, 1.25);
         if (dist <= arrR) {
           excSt.v = excSt.vL = excSt.vR = 0;
+          if ((intent.mode === 'parade' || intent.mode === 'garage') && Number.isFinite(intent.yaw)) {
+            const dy = normAngle(intent.yaw - r.rotation.y);
+            r.rotation.y += Math.sign(dy) * Math.min(Math.abs(dy), 1.8 * dt);
+            slewToward(0, 2.2, dt);
+            if (intent.mode === 'garage') excSt.stage = 'GARAGE_STANDBY';
+          }
           window.EM?.ai?.notifyArrived?.('exc');
           return true;
         }
         const err = normAngle(Math.atan2(-dx, -dz) - r.rotation.y);
+        const safe = window.EM?.ai?.steerSafe?.('exc', intent.tx, intent.tz, Math.abs(err) < 0.65 ? 0.7 : 0, Math.max(-1, Math.min(1, err * 1.5)));
+        const steerErr = safe ? safe.str * 0.65 : err;
         const maxTurn = EXC_CFG.STEER_YAW * 1.6 * dt;
-        const dYaw = Math.max(-maxTurn, Math.min(maxTurn, err));
+        const dYaw = Math.max(-maxTurn, Math.min(maxTurn, Math.abs(err) >= 0.65 ? err : steerErr));
         r.rotation.y += dYaw;
-        if (Math.abs(err) < 0.65) {
-          const tgtV = Math.min(EXC_CFG.MAX_V, Math.max(0.45, dist * 0.9));
+        if (Math.abs(err) < 0.65 && (!safe || safe.thr > 0.05)) {
+          const tgtV = Math.min(EXC_CFG.MAX_V, Math.max(0.45, dist * 0.9)) * (safe ? Math.max(0.1, safe.thr / 0.7) : 1);
           excSt.v += (tgtV - excSt.v) * Math.min(1, 3.0 * dt);
           r.position.x -= Math.sin(r.rotation.y) * excSt.v * dt;
           r.position.z -= Math.cos(r.rotation.y) * excSt.v * dt;
@@ -593,13 +621,19 @@ export function buildExcModule() {
         return true;
       }
     }
+    if (excSt.stage === 'GARAGE_STANDBY') {
+      setStage('IDLE');
+    }
     const bs = window.EM.phys.contacts.bucketSphere;
+    const stn = activeExcStation();
     excSt.stageT += dt;
     excSt.pulseT += dt;
     if (excSt.stage === 'IDLE') {
       aimAndSolve(4.5, 0.85);
       if (excSt.stageT >= 0.3) setStage('DIG_LOWER');
     } else if (excSt.stage === 'DIG_LOWER') {
+      const yawErr = normAngle(stn[2] - r.rotation.y);
+      if (Math.abs(yawErr) > 0.08) r.rotation.y += Math.sign(yawErr) * Math.min(Math.abs(yawErr), 0.7 * dt);
       const err = slewToward(EXC_CFG.DIG_YAW, 1.35, dt);
       aimAndSolve(4.8, -0.35);
       if (Math.abs(err) < 0.08 && (bs.touching || excSt.stageT > 1.8)) setStage('DIG_CURL');
@@ -612,7 +646,7 @@ export function buildExcModule() {
       if (excSt.loadM3 >= EXC_CFG.CAP * 0.9 || excSt.stageT >= 1.5) setStage('SWING_DUMP');
     } else if (excSt.stage === 'SWING_DUMP') {
       aimAndSolve(4.35, 1.55);
-      if (Math.abs(slewToward(EXC_CFG.DUMP_YAW, 1.35, dt)) < 0.06) setStage('DUMP');
+      if (Math.abs(slewToward(stn[3] ?? EXC_CFG.DUMP_YAW, 1.35, dt)) < 0.06) setStage('DUMP');
     } else if (excSt.stage === 'DUMP') {
       aimAndSolve(4.35, 0.75);
       if (excSt.pulseT >= 0.08) {
@@ -634,6 +668,61 @@ export function buildExcModule() {
       }
       if (excSt.stageT >= 2.2) {
         excSt.scoops = 0;
+        const pi = Math.min(EXC_STATIONS_BY_PHASE.length - 1, Math.max(0, window.EM?.ai?.getPhase?.()?.idx || 0));
+        const list = EXC_STATIONS_BY_PHASE[pi] || EXC_STATIONS_BY_PHASE[0];
+        if (list.length > 1) {
+          excSt.stationIdx = (excSt.stationIdx + 1) % list.length;
+          excSt.aiPath = null;
+          setStage('MOVE_STATION');
+        } else {
+          setStage('IDLE');
+        }
+      }
+    } else if (excSt.stage === 'MOVE_STATION') {
+      aimAndSolve(4.1, 1.3);
+      slewToward(0, 1.5, dt);
+      const tgt = activeExcStation();
+      if (!excSt.aiPath) {
+        excSt.aiPath = window.EM?.ai?.findPath ? window.EM.ai.findPath(r.position.x, r.position.z, tgt[0], tgt[1]) : [{ x: tgt[0], z: tgt[1] }];
+        excSt.aiWpIdx = excSt.aiPath.length > 1 ? 1 : 0;
+      }
+      const wp = excSt.aiPath[Math.min(excSt.aiWpIdx, excSt.aiPath.length - 1)] || { x: tgt[0], z: tgt[1] };
+      const dx = wp.x - r.position.x;
+      const dz = wp.z - r.position.z;
+      const dist = Math.hypot(dx, dz);
+      if (dist <= 1.35) {
+        if (excSt.aiWpIdx < excSt.aiPath.length - 1) excSt.aiWpIdx++;
+        else {
+          excSt.aiPath = null;
+          excSt.v = excSt.vL = excSt.vR = 0;
+          setStage('IDLE');
+          return true;
+        }
+      } else {
+        const err = normAngle(Math.atan2(-dx, -dz) - r.rotation.y);
+        const safe = window.EM?.ai?.steerSafe?.('exc', wp.x, wp.z, Math.abs(err) < 0.65 ? 0.7 : 0, Math.max(-1, Math.min(1, err * 1.5)));
+        const maxTurn = EXC_CFG.STEER_YAW * 1.6 * dt;
+        const dYaw = Math.max(-maxTurn, Math.min(maxTurn, Math.abs(err) >= 0.65 ? err : (safe ? safe.str * 0.65 : err)));
+        r.rotation.y += dYaw;
+        if (Math.abs(err) < 0.65 && (!safe || safe.thr > 0.05)) {
+          excSt.v = Math.min(EXC_CFG.MAX_V, Math.max(0.45, dist * 0.9)) * (safe ? Math.max(0.1, safe.thr / 0.7) : 1);
+          r.position.x -= Math.sin(r.rotation.y) * excSt.v * dt;
+          r.position.z -= Math.cos(r.rotation.y) * excSt.v * dt;
+          excSt.vL = excSt.v - dYaw * 1.4;
+          excSt.vR = excSt.v + dYaw * 1.4;
+        } else {
+          excSt.v = 0;
+          excSt.vL = -Math.sign(err) * 0.9;
+          excSt.vR = Math.sign(err) * 0.9;
+        }
+        excSt.phaseL += (excSt.vL * dt) / EXC_CFG.PERIM;
+        excSt.phaseR += (excSt.vR * dt) / EXC_CFG.PERIM;
+        updateTrackShoes(excSt.rig.shoesL, excSt.phaseL, excSt.rig.dummy);
+        updateTrackShoes(excSt.rig.shoesR, excSt.phaseR, excSt.rig.dummy);
+        return true;
+      }
+      if (excSt.stageT > 16) {
+        excSt.aiPath = null;
         setStage('IDLE');
       }
     }
@@ -741,8 +830,7 @@ export function buildExcModule() {
     }
     const dtEff = dt * (hs?.speedScale ?? 1);
     excSt.hudT += dtEff;
-    if (excSt.ctrlMode === 'AI' && EXC_CFG.CTRL_KEYS.some((k) => input[k])) toggleControl('PLAYER');
-    else if (excSt.ctrlMode === 'PLAYER' && input.Escape) toggleControl('AI');
+    if (excSt.ctrlMode === 'PLAYER' && input.Escape) toggleControl('AI');
     const working = excSt.ctrlMode === 'PLAYER' ? EXC_CFG.CTRL_KEYS.some((k) => input[k]) : excSt.stage !== 'IDLE';
     if (!window.EM.core.stepHeat('exc', excSt, working, dtEff)) {
       if (excSt.ctrlMode === 'AI') {
@@ -784,6 +872,7 @@ export function buildExcModule() {
     },
     toggleControl,
     isImmobileDuringWork,
+    isOnShuttle: () => excSt.stage === 'MOVE_STATION',
     onWallHit(nx, nz) {
       const r = excSt.rig?.root;
       if (!r) return;

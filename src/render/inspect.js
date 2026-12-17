@@ -5,7 +5,8 @@ import { studioDrawer } from '../studio/studioDrawer.js';
 const IN_SPEC = {
   exc: { title: '21t 液压反铲挖掘机' }, loa: { title: '17t 铰接轮胎装载机' },
   drl: { title: '90t 旋挖成孔钻机' }, gar: { title: '16t 压缩垃圾清运车' },
-  rol: { title: '20t 单钢轮振动压路机' }, crn: { title: '48t 全地面汽车起重机' }
+  rol: { title: '20t 单钢轮振动压路机' }, crn: { title: '48t 全地面汽车起重机' },
+  mix: { title: '8m³ 混凝土搅拌运输车' }, dmp: { title: '32t 四轴自卸运沙车' }
 };
 const inSt = { open: false, cabOn: false, machId: 'exc', cabEl: null, cabRig: null, cabHidden: [], cabParts: {}, dashTex: null, dashCv: null, cabKeys: {}, wipeT: 0, vibT: 0, hooked: false, keysBound: false, tAcc: 0 };
 
@@ -28,6 +29,8 @@ function inCabMetric(id) {
   if (id === 'drl') return `孔深 ${(st.holeDepth ?? st.depth ?? 0).toFixed(1)}m · 塌孔风险 ${Math.round(st.collapseRisk ?? 0)}%`;
   if (id === 'gar') return `载重 ${(st.massT ?? 0).toFixed(1)}t · 压实度 ${Math.round((st.density ?? 0.5) * 100)}%`;
   if (id === 'rol') return `振动 ${st.vibOn ? '开启' : '关闭'} · 均压实 ${Math.round(st.avgComp ?? 0)}%`;
+  if (id === 'mix') return `载砼 ${(st.loadM3 ?? 0).toFixed(1)}m³ · 溜槽 ${st.chuteDeployed ? '展开' : '收起'}`;
+  if (id === 'dmp') return `载沙 ${(st.loadM3 ?? 0).toFixed(1)}m³ · 倾角 ${Math.round(((st.bedAngle ?? 0) * 180) / Math.PI)}°`;
   return `载荷 ${Math.round(st.loadPct ?? 0)}% · 额定 ${(st.ratedT ?? 0).toFixed(1)}t`;
 }
 
@@ -120,6 +123,28 @@ function inDrawCabDash(cv, id) {
     bar(550, 120, 184, 10, heat / 100, heat > 85 ? P.UI_WARN : P.GREEN);
     if (over || heat > 85) { warnOn = true; warnMsg = over ? '遍数 >6 过压警报' : '油温 >85% 散热预警'; }
     else warnMsg = st.vibOn ? '激振压实中·保持匀速' : '静碾巡航·空格开振';
+  } else if (id === 'mix') {
+    const lm = st.loadM3 ?? 0, risk = Math.round(st.dryRisk ?? 0);
+    ctx.fillStyle = P.UI_TEXT; ctx.font = 'bold 14px sans-serif';
+    ctx.fillText(`商砼装量 ${lm.toFixed(1)} / 9.0 m³`, 206, 106);
+    bar(206, 114, 298, 14, lm / 9, P.GREEN);
+    ctx.fillStyle = P.UI_TEXT; ctx.font = '14px sans-serif';
+    ctx.fillText(`溜槽: ${st.chuteDeployed ? '已展开' : '收起'} · 累计浇筑 ${(st.pouredTotal ?? 0).toFixed(1)} m³`, 206, 152);
+    ctx.fillStyle = risk > 45 ? P.UI_WARN : P.UI_TEXT; ctx.fillText(`初凝风险 ${risk}%`, 550, 108);
+    bar(550, 116, 184, 14, risk / 100, risk > 45 ? P.UI_WARN : P.GREEN);
+    if (risk > 45) { warnOn = true; warnMsg = '滚筒快转防初凝'; }
+    else warnMsg = st.pouring ? '反转螺旋卸料浇筑中' : '拌和运输·F展溜槽';
+  } else if (id === 'dmp') {
+    const lm = st.loadM3 ?? 0, deg = Math.round(((st.bedAngle ?? 0) * 180) / Math.PI), risk = Math.round(st.tipRisk ?? 0);
+    ctx.fillStyle = P.UI_TEXT; ctx.font = 'bold 14px sans-serif';
+    ctx.fillText(`砂石载量 ${lm.toFixed(1)} / 18.0 m³`, 206, 106);
+    bar(206, 114, 298, 14, lm / 18, P.YELLOW_LT);
+    ctx.fillStyle = P.UI_TEXT; ctx.font = '14px sans-serif';
+    ctx.fillText(`举斗倾角 ${deg}° · 累计卸沙 ${(st.dumpedTotal ?? 0).toFixed(1)} m³`, 206, 152);
+    ctx.fillStyle = risk > 35 ? P.UI_WARN : P.UI_TEXT; ctx.fillText(`侧翻风险 ${risk}%`, 550, 108);
+    bar(550, 116, 184, 14, risk / 100, risk > 35 ? P.UI_WARN : P.GREEN);
+    if (risk > 35) { warnOn = true; warnMsg = '举斗重心高·减速停稳'; }
+    else warnMsg = deg > 15 ? '多级油缸举斗自卸中' : '平稳运沙·R举斗 空格卸';
   } else {
     const lp = Math.round(st.loadPct ?? 0), locked = !!(st.locked || lp >= 100), nearMax = lp >= 85;
     ctx.fillStyle = nearMax ? P.UI_WARN : P.UI_TEXT; ctx.font = 'bold 14px sans-serif';
@@ -214,8 +239,8 @@ function inEnsureCabRig(THREE, scene) {
 
 function inCabEye(id, rig) {
   const p = rig.root.position, yaw = rig.root.rotation.y + (rig.turret?.rotation?.y || 0);
-  const fwd = id === 'gar' ? 2.25 : (id === 'drl' ? 0.45 : 0.62), sideX = { exc: -0.76, drl: -0.96, crn: -0.68 }[id] || 0;
-  const ey = p.y + ({ exc: 2.38, loa: 2.38, drl: 2.66, gar: 2.18, rol: 2.40, crn: 2.72 }[id] || 2.38);
+  const fwd = id === 'gar' ? 2.25 : (id === 'drl' ? 0.45 : (id === 'mix' || id === 'dmp' ? 1.85 : 0.62)), sideX = { exc: -0.76, drl: -0.96, crn: -0.68 }[id] || 0;
+  const ey = p.y + ({ exc: 2.38, loa: 2.38, drl: 2.66, gar: 2.18, rol: 2.40, crn: 2.72, mix: 2.35, dmp: 2.42 }[id] || 2.38);
   const cy = Math.cos(yaw), sy = Math.sin(yaw);
   return { p, yaw, fwd, ey, x: p.x + sideX * cy - fwd * sy, z: p.z - sideX * sy - fwd * cy };
 }

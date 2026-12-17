@@ -1,6 +1,17 @@
 import { PALETTE } from '../geo/palette.js';
-import { buildSkyline } from './skyline.js';
-import { TRAFFIC_CFG, VEHICLE_KINDS, ctCarPose, buildTraffic, stepTraffic, getTrafficStats, getCarPoses, setMaxVehicles } from './traffic.js';
+import { buildSkyline, CITY_LANDMARKS } from './skyline.js';
+import { ROAD_LEGAL_MACHINES } from '../projects/supermarket/index.js';
+import {
+  TRAFFIC_CFG,
+  VEHICLE_KINDS,
+  ctCarPose,
+  buildTraffic,
+  stepTraffic,
+  getTrafficStats,
+  getCarPoses,
+  setMaxVehicles,
+  checkMachineCollision
+} from './traffic.js';
 
 const ctSt = {
   mounted: false,
@@ -10,9 +21,13 @@ const ctSt = {
   ewPhase: 'red',
   lastSig: '',
   t: 0,
+  simTime: 0,
   TH: null,
   sigCols: null,
   bulbIm: null,
+  tlPoles: null,
+  lampsRef: null,
+  redLightCool: {},
   dummy: null,
   staticGeos: null,
   skyStats: null
@@ -94,14 +109,20 @@ function ctBuildRoads(T, root) {
   pushStatic(
     [
       [0, -48.0, 98, 2.0], [0, 48.0, 98, 2.0], [-48.0, 0, 2.0, 94], [48.0, 0, 2.0, 94],
-      [0, -38.0, 80, 4.0], [0, 38.0, 80, 4.0], [-39.0, -16.1, 2.0, 39.8], [-39.0, 23.1, 2.0, 25.8], [39.0, 0, 2.0, 72.0]
+      [0, -38.0, 80, 4.0], [0, 38.0, 80, 4.0],
+      [-39.0, -16.1, 2.0, 39.8], [-39.0, 23.1, 2.0, 25.8],
+      [39.0, -17.3, 2.0, 37.4], [39.0, 21.8, 2.0, 28.4]
     ],
     0.04,
     0,
     P.CONCRETE
   );
   pushStatic(
-    [[0, -43.5, 94, 7.0], [0, 43.5, 94, 7.0], [-43.5, 0, 7.0, 80], [43.5, 0, 7.0, 80], [-39.0, 7.0, 2.4, 6.2]],
+    [
+      [0, -43.5, 94, 7.0], [0, 43.5, 94, 7.0], [-43.5, 0, 7.0, 80], [43.5, 0, 7.0, 80],
+      [-39.0, 7.0, 2.4, 6.2], [-50.5, 1.5, 7.5, 6.2],
+      [39.0, 4.5, 2.4, 6.2], [50.5, 1.5, 7.5, 6.2]
+    ],
     0.025,
     0.005,
     P.ASPHALT
@@ -111,8 +132,9 @@ function ctBuildRoads(T, root) {
   for (let p = -33; p <= 33; p += 4.5) yel.push([p, -43.5, 2.2, 0.24], [p, 43.5, 2.2, 0.24], [-43.5, p, 0.24, 2.2], [43.5, p, 0.24, 2.2]);
   for (let p = -32; p <= 32; p += 5.2) {
     for (const r of [40.4, 46.6]) {
-      wht.push([p, -r, 2.2, 0.15], [p, r, 2.2, 0.15], [r, p, 0.15, 2.2]);
+      wht.push([p, -r, 2.2, 0.15], [p, r, 2.2, 0.15]);
       if (r > 43 || p < 3.2 || p > 10.8) wht.push([-r, p, 0.15, 2.2]);
+      if (r > 43 || p < 1.2 || p > 7.8) wht.push([r, p, 0.15, 2.2]);
     }
   }
   for (const sx of [-1, 1]) {
@@ -141,9 +163,9 @@ function ctBuildSignals(T, root) {
   const P = PALETTE;
   const dm = new T.Object3D();
   ctSt.sigCols = {
-    red: new T.Color(P.UI_WARN),
+    red: new T.Color(P.SIGNAL_RED),
     amb: new T.Color(P.YELLOW_LT),
-    grn: new T.Color(P.GREEN),
+    grn: new T.Color(P.SIGNAL_GRN),
     off: new T.Color(P.IRON)
   };
   const tlBase = ctMergeGeos(T, [
@@ -152,11 +174,14 @@ function ctBuildSignals(T, root) {
     ctBakeCol(T, ctBoxGeo(T, 0.42, 1.1, 0.34).translate(1.8, 3.6, 0), P.IRON)
   ]);
   const corners = [[-39.4, -39.4, 0.8], [39.4, -39.4, -0.8], [-39.4, 39.4, 2.3], [39.4, 39.4, -2.3]];
+  const tlPoles = new T.InstancedMesh(tlBase, new T.MeshToonMaterial({ vertexColors: true }), corners.length);
+  tlPoles.name = 'CITY_TL_POLES';
+  tlPoles.frustumCulled = false;
   const bulbIm = new T.InstancedMesh(new T.IcosahedronGeometry(0.12, 0), new T.MeshBasicMaterial(), corners.length * 3);
   bulbIm.name = 'CITY_TL_BULBS';
   bulbIm.frustumCulled = false;
   ctSt.lights = corners.map(([x, z, yaw], idx) => {
-    ctSt.staticGeos.push(tlBase.clone().rotateY(yaw).translate(x, 0, z));
+    ctPut(tlPoles, dm, idx, x, 0, z, 1, 1, 1, yaw);
     const c = Math.cos(yaw);
     const s = Math.sin(yaw);
     const wx = x + 1.8 * c + 0.19 * s;
@@ -167,20 +192,16 @@ function ctBuildSignals(T, root) {
     });
     return { axis: idx % 2 === 0 ? 'NS' : 'EW', baseIdx: idx * 3 };
   });
-  tlBase.dispose();
+  tlPoles.instanceMatrix.needsUpdate = true;
   bulbIm.instanceMatrix.needsUpdate = true;
   if (bulbIm.instanceColor) bulbIm.instanceColor.needsUpdate = true;
-  root.add(bulbIm);
+  root.add(tlPoles, bulbIm);
+  ctSt.tlPoles = tlPoles;
   ctSt.bulbIm = bulbIm;
   ctSt.lastSig = '';
 }
 
-function ctStep(dt) {
-  if (!ctSt.mounted) return;
-  const d = Math.min(0.05, Math.max(0, dt || 0));
-  ctSt.t = (ctSt.t + d) % TRAFFIC_CFG.CYCLE;
-  ctSt.nsPhase = ctSt.t < 10 ? 'green' : (ctSt.t < 12 ? 'yellow' : 'red');
-  ctSt.ewPhase = ctSt.t < 12 ? 'red' : (ctSt.t < 22 ? 'green' : 'yellow');
+function ctSyncSignalBulbs() {
   const sigKey = `${ctSt.nsPhase}:${ctSt.ewPhase}`;
   if (ctSt.bulbIm && ctSt.sigCols && sigKey !== ctSt.lastSig) {
     ctSt.lastSig = sigKey;
@@ -193,6 +214,60 @@ function ctStep(dt) {
     }
     if (ctSt.bulbIm.instanceColor) ctSt.bulbIm.instanceColor.needsUpdate = true;
   }
+}
+
+export function toggleSignals() {
+  ctSt.t = ctSt.nsPhase === 'red' ? 0.0 : 12.0;
+  ctSt.nsPhase = ctSt.t < 10 ? 'green' : (ctSt.t < 12 ? 'yellow' : 'red');
+  ctSt.ewPhase = ctSt.t < 12 ? 'red' : (ctSt.t < 22 ? 'green' : 'yellow');
+  ctSt.lastSig = '';
+  ctSyncSignalBulbs();
+  const hm = typeof document !== 'undefined' && document.getElementById('hud-mach');
+  if (hm) hm.dataset.cityState = JSON.stringify(ctGetStats());
+  return { nsPhase: ctSt.nsPhase, ewPhase: ctSt.ewPhase };
+}
+
+export function checkRedLightViolation(id, prevPos, curPos) {
+  if (!id || !prevPos || !curPos || !ROAD_LEGAL_MACHINES.has(id)) return false;
+  const ctrlMode = typeof window !== 'undefined' ? window.EM?.machines?.[id]?.getState?.()?.ctrlMode : null;
+  if (ctrlMode !== 'PLAYER') return false;
+  const px = Array.isArray(prevPos) ? prevPos[0] : prevPos.x;
+  const pz = Array.isArray(prevPos) ? prevPos[1] : prevPos.z;
+  const cx = Array.isArray(curPos) ? curPos[0] : curPos.x;
+  const cz = Array.isArray(curPos) ? curPos[1] : curPos.z;
+  if (!Number.isFinite(px) || !Number.isFinite(pz) || !Number.isFinite(cx) || !Number.isFinite(cz)) return false;
+
+  const cool = ctSt.redLightCool[id] || { ms: 0, sim: -10 };
+  const nowMs = Date.now();
+  if (nowMs - cool.ms < 5000 && ctSt.simTime - cool.sim < 5.0) return false;
+
+  const stop = TRAFFIC_CFG.STOP_LINE;
+  const onNSLeg = Math.abs(cx) >= 39.0 && Math.abs(cx) <= 48.0;
+  const onEWLeg = Math.abs(cz) >= 39.0 && Math.abs(cz) <= 48.0;
+  const crossedNS = onNSLeg && ((pz <= stop && cz > stop) || (pz >= -stop && cz < -stop)) && ctSt.nsPhase === 'red';
+  const crossedEW = onEWLeg && ((px <= stop && cx > stop) || (px >= -stop && cx < -stop)) && ctSt.ewPhase === 'red';
+  if (!crossedNS && !crossedEW) return false;
+
+  ctSt.redLightCool[id] = { ms: nowMs, sim: ctSt.simTime };
+  window.EM?.core?.emit?.('violation', {
+    kind: 'redLight',
+    machine: id,
+    axis: crossedNS ? 'NS' : 'EW',
+    nsPhase: ctSt.nsPhase,
+    ewPhase: ctSt.ewPhase
+  });
+  window.EM?.toast?.('🚦 闯红灯违规！安全分 -8', 2600);
+  return true;
+}
+
+function ctStep(dt) {
+  if (!ctSt.mounted) return;
+  const d = Math.min(0.05, Math.max(0, dt || 0));
+  ctSt.simTime += d;
+  ctSt.t = (ctSt.t + d) % TRAFFIC_CFG.CYCLE;
+  ctSt.nsPhase = ctSt.t < 10 ? 'green' : (ctSt.t < 12 ? 'yellow' : 'red');
+  ctSt.ewPhase = ctSt.t < 12 ? 'red' : (ctSt.t < 22 ? 'green' : 'yellow');
+  ctSyncSignalBulbs();
   stepTraffic(d, ctSt.nsPhase, ctSt.ewPhase);
   const hm = typeof document !== 'undefined' && document.getElementById('hud-mach');
   if (hm) hm.dataset.cityState = JSON.stringify(ctGetStats());
@@ -219,7 +294,9 @@ function ctMount(T, scene) {
   ctSt.group = new T.Group();
   ctSt.group.name = 'WORLD_CITY_RING';
   ctBuildRoads(T, ctSt.group);
-  ctSt.skyStats = buildSkyline(T, ctSt.group, ctSt.staticGeos, { sampleMode: false });
+  const { lpIm, lbIm, lamps, ...skyStats } = buildSkyline(T, ctSt.group, ctSt.staticGeos, { sampleMode: false });
+  ctSt.skyStats = skyStats;
+  ctSt.lampsRef = { lpIm, lbIm, lamps };
   ctBuildSignals(T, ctSt.group);
   buildTraffic(T, ctSt.group);
   if (ctSt.staticGeos.length) {
@@ -233,7 +310,7 @@ function ctMount(T, scene) {
   return ctSt.group;
 }
 
-export { ctBoxGeo, ctBakeCol, ctMergeGeos, ctCarPose, VEHICLE_KINDS };
+export { ctBoxGeo, ctBakeCol, ctMergeGeos, ctCarPose, VEHICLE_KINDS, CITY_LANDMARKS, checkMachineCollision };
 
 export const cityApi = {
   init: ctMount,
@@ -241,5 +318,10 @@ export const cityApi = {
   getStats: ctGetStats,
   getPose: ctCarPose,
   getCarPoses,
-  setMaxVehicles
+  setMaxVehicles,
+  getLampsRef: () => ctSt.lampsRef,
+  getLandmarks: () => CITY_LANDMARKS,
+  toggleSignals,
+  checkMachineCollision,
+  checkRedLightViolation
 };

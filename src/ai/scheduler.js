@@ -2,6 +2,7 @@ import { PALETTE } from '../geo/palette.js';
 import { listMachines, getMachineMeta } from '../registries/machineRegistry.js';
 import { getActiveProject } from '../registries/projectRegistry.js';
 import { SUPERMARKET_ZONES, SUPERMARKET_JOURNEYS, SUPERMARKET_STATICS } from '../projects/supermarket/index.js';
+import { PARADE_SLOTS, GARAGE_SLOTS, computeSafeDrive, getParadeSlot, getGarageSlot, isParadeAligned } from './avoidance.js';
 
 const AI_PHASES = ['P0', 'P1', 'P2', 'P3', 'P4', 'P5', 'P6', 'P7'].map((id, i) => ({
   id,
@@ -68,9 +69,13 @@ function getPitZone() {
   return { x: 3.0, z: -17.0, hx: 17.0, hz: 9.0, r: 12.0 };
 }
 
-function getStatics() {
+function getStatics(opts) {
   const proj = getActiveProject();
   const propsStats = window.EM?.props?.getStats?.();
+  if (typeof proj?.getMachineStatics === 'function') {
+    const mid = opts?.allowWestGate ? 'gar' : (opts?.allowEastGate ? (opts?.machineId || 'dmp') : (opts?.machineId || 'exc'));
+    return proj.getMachineStatics(mid, propsStats, aiSt.phaseIdx);
+  }
   if (typeof proj?.getInteriorStatics === 'function') {
     return proj.getInteriorStatics(propsStats);
   }
@@ -84,25 +89,43 @@ function getStatics() {
 
 function aiClamp(v, lo, hi) { return v < lo ? lo : (v > hi ? hi : v); }
 
-export function aiIsCellBlocked(gx, gz) {
+export function aiIsCellBlocked(gx, gz, opts) {
+  const allowWest = !!opts?.allowWestGate;
+  if (allowWest && gx < -35 && gx >= -60) {
+    if (gx >= -40) {
+      if (gz < 5 || gz > 9) return true;
+    } else if (gz < -4 || gz > 12) {
+      return true;
+    }
+    return false;
+  }
+  const allowEast = !!opts?.allowEastGate;
+  if (allowEast && gx > 35 && gx <= 60) {
+    if (gx <= 40) {
+      if (gz < 2 || gz > 7) return true;
+    } else if (gz < -4 || gz > 12) {
+      return true;
+    }
+    return false;
+  }
   if (Math.abs(gx) > AI_GRID_HALF_X || Math.abs(gz) > AI_GRID_HALF_Z) return true;
   const pit = getPitZone();
   if (pit.hx > 0 && pit.hz > 0) {
-    if (Math.abs(gx - pit.x) <= pit.hx + 1.4 && Math.abs(gz - pit.z) <= pit.hz + 1.4) return true;
+    if (Math.abs(gx - pit.x) <= pit.hx + 1.2 && Math.abs(gz - pit.z) <= pit.hz + 1.2) return true;
   } else if (Math.hypot(gx - pit.x, gz - pit.z) < pit.r) {
     return true;
   }
-  for (const [cx, cz, hx, hz] of getStatics()) {
-    if (Math.abs(gx - cx) <= hx + 1.2 && Math.abs(gz - cz) <= hz + 1.2) return true;
+  for (const [cx, cz, hx, hz] of getStatics(opts)) {
+    if (Math.abs(gx - cx) <= hx + 0.9 && Math.abs(gz - cz) <= hz + 0.9) return true;
   }
   return false;
 }
 
-function aiBuildWaypoints(parent, goalKey, startKey, x0, z0, x1, z1) {
+function aiBuildWaypoints(parent, goalKey, startKey, x0, z0, x1, z1, minX = -AI_GRID_HALF_X, opts = null) {
   const rev = [];
   let cur = goalKey;
   while (cur !== undefined && cur !== startKey) {
-    const gx = Math.floor(cur / AI_GRID_STRIDE_Z) - AI_GRID_HALF_X;
+    const gx = Math.floor(cur / AI_GRID_STRIDE_Z) + minX;
     const gz = (cur % AI_GRID_STRIDE_Z) - AI_GRID_HALF_Z;
     rev.push({ x: gx, z: gz });
     cur = parent.get(cur);
@@ -121,40 +144,47 @@ function aiBuildWaypoints(parent, goalKey, startKey, x0, z0, x1, z1) {
     prevDx = dx;
     prevDz = dz;
   }
-  if (out.length > 1 && !aiIsCellBlocked(x1, z1)) {
+  if (out.length > 1 && !aiIsCellBlocked(x1, z1, opts)) {
     out[out.length - 1] = { x: +x1.toFixed(2), z: +z1.toFixed(2) };
   }
   return out;
 }
 
-export function aiFindPath(x0, z0, x1, z1) {
-  const sx = aiClamp(Math.round(x0), -AI_GRID_HALF_X, AI_GRID_HALF_X);
+export function aiFindPath(x0, z0, x1, z1, opts = null) {
+  const allowWest = !!(opts?.allowWestGate || x0 < -36 || x1 < -36);
+  const allowEast = !!(opts?.allowEastGate || x0 > 36 || x1 > 36);
+  const pathOpts = (allowWest || allowEast)
+    ? { ...(opts || {}), allowWestGate: allowWest, allowEastGate: allowEast }
+    : opts;
+  const minX = allowWest ? -61 : -AI_GRID_HALF_X;
+  const maxX = allowEast ? 61 : AI_GRID_HALF_X;
+  const sx = aiClamp(Math.round(x0), minX, maxX);
   const sz = aiClamp(Math.round(z0), -AI_GRID_HALF_Z, AI_GRID_HALF_Z);
-  const gx = aiClamp(Math.round(x1), -AI_GRID_HALF_X, AI_GRID_HALF_X);
+  const gx = aiClamp(Math.round(x1), minX, maxX);
   const gz = aiClamp(Math.round(z1), -AI_GRID_HALF_Z, AI_GRID_HALF_Z);
-  const key = (x, z) => (x + AI_GRID_HALF_X) * AI_GRID_STRIDE_Z + (z + AI_GRID_HALF_Z);
+  const key = (x, z) => (x - minX) * AI_GRID_STRIDE_Z + (z + AI_GRID_HALF_Z);
   const startK = key(sx, sz);
   const goalK = key(gx, gz);
-  const goalBlocked = aiIsCellBlocked(gx, gz);
+  const goalBlocked = aiIsCellBlocked(gx, gz, pathOpts);
   const gScore = new Map([[startK, 0]]);
   const parent = new Map();
   const closed = new Set();
   const h0 = Math.hypot(gx - sx, gz - sz);
   const open = [{ k: startK, x: sx, z: sz, f: h0 }];
   const dirs = [[1, 0, 1], [-1, 0, 1], [0, 1, 1], [0, -1, 1], [1, 1, 1.41], [1, -1, 1.41], [-1, 1, 1.41], [-1, -1, 1.41]];
-  let bestK = aiIsCellBlocked(sx, sz) ? null : startK;
+  let bestK = aiIsCellBlocked(sx, sz, pathOpts) ? null : startK;
   let bestX = sx;
   let bestZ = sz;
   let bestH = bestK !== null ? h0 : Infinity;
   let steps = 0;
-  while (open.length && steps++ < 2600) {
+  while (open.length && steps++ < 4800) {
     let bi = 0;
     for (let i = 1; i < open.length; i++) if (open[i].f < open[bi].f) bi = i;
     const cur = open.splice(bi, 1)[0];
-    if (!goalBlocked && cur.k === goalK) return aiBuildWaypoints(parent, goalK, startK, x0, z0, x1, z1);
+    if (!goalBlocked && cur.k === goalK) return aiBuildWaypoints(parent, goalK, startK, x0, z0, x1, z1, minX, pathOpts);
     if (closed.has(cur.k)) continue;
     closed.add(cur.k);
-    if (cur.k !== startK || !aiIsCellBlocked(cur.x, cur.z)) {
+    if (cur.k !== startK || !aiIsCellBlocked(cur.x, cur.z, pathOpts)) {
       const ch = Math.hypot(gx - cur.x, gz - cur.z);
       if (ch < bestH) {
         bestH = ch;
@@ -167,10 +197,10 @@ export function aiFindPath(x0, z0, x1, z1) {
     for (const [dx, dz, w] of dirs) {
       const nx = cur.x + dx;
       const nz = cur.z + dz;
-      if (Math.abs(nx) > AI_GRID_HALF_X || Math.abs(nz) > AI_GRID_HALF_Z) continue;
+      if (nx < minX || nx > maxX || Math.abs(nz) > AI_GRID_HALF_Z) continue;
       const nk = key(nx, nz);
-      if (closed.has(nk) || aiIsCellBlocked(nx, nz)) continue;
-      if (dx !== 0 && dz !== 0 && (aiIsCellBlocked(cur.x + dx, cur.z) || aiIsCellBlocked(cur.x, cur.z + dz))) continue;
+      if (closed.has(nk) || aiIsCellBlocked(nx, nz, pathOpts)) continue;
+      if (dx !== 0 && dz !== 0 && (aiIsCellBlocked(cur.x + dx, cur.z, pathOpts) || aiIsCellBlocked(cur.x, cur.z + dz, pathOpts))) continue;
       const ng = cg + w;
       if (ng < (gScore.get(nk) ?? 1e9)) {
         gScore.set(nk, ng);
@@ -180,7 +210,7 @@ export function aiFindPath(x0, z0, x1, z1) {
     }
   }
   if (bestK !== null && bestK !== startK) {
-    return aiBuildWaypoints(parent, bestK, startK, x0, z0, bestX, bestZ);
+    return aiBuildWaypoints(parent, bestK, startK, x0, z0, bestX, bestZ, minX, pathOpts);
   }
   return [{ x: +x0.toFixed(2), z: +z0.toFixed(2) }];
 }
@@ -193,6 +223,8 @@ function aiSnapshotMetrics() {
   const garS = ms.gar?.getState?.() || {};
   const rolS = ms.rol?.getState?.() || {};
   const crnS = ms.crn?.getState?.() || {};
+  const mixS = ms.mix?.getState?.() || {};
+  const dmpS = ms.dmp?.getState?.() || {};
   return {
     excDump: Number(excM.m3Dumped || 0),
     loaLoads: Number(loaM.loads ?? loaM.loadsDone ?? 0),
@@ -200,7 +232,9 @@ function aiSnapshotMetrics() {
     garStops: Number(garS.stopsDone ?? garS.packsDone ?? 0),
     rolPasses: Number(rolS.passes ?? 0),
     rolComp: Number(rolS.avgComp ?? 0),
-    crnBeams: Number(crnS.beamsPlaced ?? 0)
+    crnBeams: Number(crnS.beamsPlaced ?? 0),
+    mixPoured: Number(mixS.pouredTotal ?? 0),
+    dmpDumped: Number(dmpS.dumpedTotal ?? 0)
   };
 }
 
@@ -222,11 +256,15 @@ function aiInitPhaseJourney(idx, relocate) {
     const p = m?.getRig?.()?.root?.position;
     const st = m?.getState?.();
     if (p) {
-      const dist = Math.hypot(sp.wp[0] - p.x, sp.wp[1] - p.z);
-      if (dist <= 3.2) items[id].arrived = true;
+      const bay = getGarageSlot(id);
+      const isStandby = pi < 7 && sp.role === 'standby' && !!bay;
+      const gx = isStandby ? bay.x : sp.wp[0];
+      const gz = isStandby ? bay.z : sp.wp[1];
+      const dist = Math.hypot(gx - p.x, gz - p.z);
+      if (dist <= 3.2) items[id].arrived = !isStandby;
       else if (relocate && st?.ctrlMode !== 'PLAYER') {
-        const path = aiFindPath(p.x, p.z, sp.wp[0], sp.wp[1]);
-        aiSt.reloc[id] = { path, idx: path.length > 1 ? 1 : 0, tx: sp.wp[0], tz: sp.wp[1] };
+        const path = aiFindPath(p.x, p.z, gx, gz, { machineId: id });
+        aiSt.reloc[id] = { path, idx: path.length > 1 ? 1 : 0, tx: gx, tz: gz };
       }
     }
   }
@@ -249,13 +287,15 @@ export function aiCreditJourney(id, units, source) {
   if (delta <= 0) return 0;
   it.done = Math.min(it.quota, +(prev + delta).toFixed(2));
   const ids = getMachineIds();
-  const totQuota = ids.reduce((s, k) => s + (j.items[k]?.quota || 1), 0) || 20;
+  const activeIds = ids.filter((k) => j.items[k] && j.items[k].role !== 'standby');
+  const pool = activeIds.length ? activeIds : ids;
+  const totQuota = pool.reduce((s, k) => s + (j.items[k]?.quota || 1), 0) || 20;
   const tw = window.EM?.score?.phaseCfg?.()?.targetWork || window.EM?.core?.state?.data?.phases?.[aiSt.phaseIdx]?.targetWork || 162;
   if (source !== 'player') {
     const workChunk = +((delta * tw) / totQuota).toFixed(2);
     if (workChunk > 0) window.EM?.core?.emit?.('ai:work', { work: workChunk, machine: id, phaseIdx: aiSt.phaseIdx, taskZh: it.taskZh });
   }
-  const allDone = ids.every((k) => (j.items[k]?.done || 0) >= (j.items[k]?.quota || 1));
+  const allDone = pool.every((k) => (j.items[k]?.done || 0) >= (j.items[k]?.quota || 1));
   if (allDone && !window.EM?.score?.isDone?.()) {
     const sc = window.EM?.score?.score?.();
     if (sc && sc.phaseId === AI_PHASES[aiSt.phaseIdx]?.id && sc.work < sc.targetWork) {
@@ -286,17 +326,19 @@ function aiStepJourney(dt) {
   if (cur.rolPasses - last.rolPasses >= 1) checkMetric('rol', cur.rolPasses - last.rolPasses, 1, 'rolPasses');
   else if (cur.rolComp - last.rolComp >= 8) checkMetric('rol', cur.rolComp - last.rolComp, 8, 'rolComp');
   checkMetric('crn', cur.crnBeams - last.crnBeams, 1, 'crnBeams');
+  checkMetric('mix', cur.mixPoured - last.mixPoured, 2.5, 'mixPoured');
+  checkMetric('dmp', cur.dmpDumped - last.dmpDumped, 6.0, 'dmpDumped');
 
   for (const id of getMachineIds()) {
     const it = j.items[id];
     const m = window.EM?.machines?.[id];
     const st = m?.getState?.();
     const p = m?.getRig?.()?.root?.position;
-    if (!it || it.done >= it.quota || !p || st?.ctrlMode === 'PLAYER' || st?.coolT > 0) continue;
+    if (!it || it.role === 'standby' || it.done >= it.quota || !p || st?.ctrlMode === 'PLAYER' || st?.coolT > 0 || st?.stage === 'GARAGE_STANDBY') continue;
     const dist = Math.hypot(it.wp[0] - p.x, it.wp[1] - p.z);
     if (dist <= 5.5) it.arrived = true;
     if (it.arrived || dist <= 6.5) {
-      const rate = it.role === 'lead' ? 0.082 : (it.role === 'support' ? 0.072 : 0.062);
+      const rate = it.role === 'lead' ? 0.082 : 0.072;
       it.cycleAcc += dt * rate;
       if (it.cycleAcc >= 1.0) {
         it.cycleAcc -= 1.0;
@@ -412,9 +454,20 @@ function aiRelayMachineTasks() {
   const loaM = ms.loa?.getMetrics?.();
   const crnS = ms.crn?.getState?.();
   const loaLoads = loaM ? (loaM.loads ?? loaM.loadsDone ?? 0) : 0;
-  if (excM && (excM.m3Dumped || 0) > aiSt.lastExcDump) { aiSt.lastExcDump = excM.m3Dumped; aiAssignIntent('haul', -11.0, 14.5, 'loa'); }
-  if (loaLoads > aiSt.lastLoaDump) { aiSt.lastLoaDump = loaLoads; aiAssignIntent('compact', 6.0, 23.5, 'rol'); }
-  if (crnS && (crnS.beamsPlaced || 0) > aiSt.lastCrnBeam) { aiSt.lastCrnBeam = crnS.beamsPlaced; aiAssignIntent('clean', -23.5, 6.0, 'gar'); }
+  if (excM && (excM.m3Dumped || 0) > aiSt.lastExcDump) {
+    aiSt.lastExcDump = excM.m3Dumped;
+    const sp = window.EM?.workflow?.getState?.()?.spoilPoint || [-13.0, 2.5];
+    aiAssignIntent('haul', sp[0], sp[1], 'loa');
+  }
+  if (loaLoads > aiSt.lastLoaDump) {
+    aiSt.lastLoaDump = loaLoads;
+    const rolZ = aiSt.phaseIdx >= 3 ? [3.0, 4.2] : [2.5, 8.5];
+    aiAssignIntent('compact', rolZ[0], rolZ[1], 'rol');
+  }
+  if (crnS && (crnS.beamsPlaced || 0) > aiSt.lastCrnBeam) {
+    aiSt.lastCrnBeam = crnS.beamsPlaced;
+    aiAssignIntent('clean', 18.5, 3.5, 'gar');
+  }
   for (const id of getMachineIds()) {
     const p = ms[id]?.getRig?.()?.root?.position;
     if (p && !aiSt.spots.has(`work:${id}`)) {
@@ -436,10 +489,27 @@ function aiUpdateWatchdogAndLod(dt) {
     const moved = Math.hypot(p.x - t.x, p.z - t.z);
     t.x = p.x;
     t.z = p.z;
-    const activeMove = st?.ctrlMode === 'AI' && /TRAVEL|HAUL|RETURN|MOVE|PASS|SWING/i.test(st?.stage || '');
+    const activeMove = st?.ctrlMode === 'AI' && /TRAVEL|HAUL|RETURN|MOVE|PASS|SWING|EXIT/i.test(st?.stage || '');
     if (activeMove && moved < 0.03) {
       t.stuckT += dt;
-      if (t.stuckT >= 30) { t.stuckT = 0; aiSt.recoveries++; aiAssignIntent('recover', p.x, p.z, id); }
+      if (t.stuckT >= 6) {
+        t.stuckT = 0;
+        aiSt.recoveries++;
+        const z = getZones()[id];
+        const jWp = aiSt.journey?.items?.[id]?.wp;
+        const tx = jWp ? jWp[0] : (z?.hx ?? p.x);
+        const tz = jWp ? jWp[1] : (z?.hz ?? p.z);
+        const path = aiFindPath(p.x, p.z, tx, tz, {
+          machineId: id,
+          allowWestGate: p.x < -35 || id === 'gar',
+          allowEastGate: p.x > 35 || id === 'dmp' || id === 'mix'
+        });
+        if (path.length > 1) {
+          aiSt.reloc[id] = { path, idx: 1, tx, tz };
+        } else {
+          aiAssignIntent('recover', tx, tz, id);
+        }
+      }
     } else t.stuckT = 0;
     const tier = Math.hypot(p.x - cam.x, p.z - cam.z) <= 32 ? 'micro' : 'macro';
     aiSt.lod.detail[id] = tier;
@@ -558,6 +628,31 @@ export function aiNotifyArrived(id) {
     aiSt.intents[id] = null;
     return true;
   }
+  if (intent.mode === 'garage') {
+    const rel = aiSt.reloc[id];
+    if (rel && rel.path && rel.idx < rel.path.length - 1) {
+      rel.idx++;
+      const wp = rel.path[rel.idx];
+      const bay = getGarageSlot(id);
+      aiSt.intents[id] = { tx: wp.x, tz: wp.z, mode: 'garage', arrivalR: 1.35, yaw: bay?.yaw, requiresRetract: true };
+      return true;
+    }
+    delete aiSt.reloc[id];
+    return true;
+  }
+  if (intent.mode === 'parade') {
+    const rel = aiSt.reloc[id];
+    if (rel && rel.path && rel.idx < rel.path.length - 1) {
+      rel.idx++;
+      const wp = rel.path[rel.idx];
+      const slot = getParadeSlot(id);
+      aiSt.intents[id] = { tx: wp.x, tz: wp.z, mode: 'parade', arrivalR: 1.25, yaw: slot?.yaw, requiresRetract: true };
+      return true;
+    }
+    if (it) it.arrived = true;
+    delete aiSt.reloc[id];
+    return true;
+  }
   if (intent.mode === 'reloc') {
     const rel = aiSt.reloc[id];
     if (rel && rel.path && rel.idx < rel.path.length - 1) {
@@ -581,6 +676,7 @@ function aiUpdateIntents() {
   const j = aiEnsureJourney();
   const { bx, bz } = getClampBounds();
   const zones = getZones();
+  const isParade = aiSt.phaseIdx >= 7 || !!window.EM?.score?.isDone?.();
   for (const id of getMachineIds()) {
     const m = window.EM?.machines?.[id];
     const st = m?.getState?.();
@@ -591,6 +687,28 @@ function aiUpdateIntents() {
       continue;
     }
     const immobile = !!(m?.isImmobileDuringWork?.() ?? st?.immobileDuringWork);
+    if (isParade) {
+      const slot = getParadeSlot(id);
+      if (slot) {
+        const dist = Math.hypot(slot.x - p.x, slot.z - p.z);
+        if (dist > 1.25) {
+          if (!aiSt.reloc[id] || aiSt.reloc[id].tx !== slot.x || aiSt.reloc[id].tz !== slot.z) {
+            const path = aiFindPath(p.x, p.z, slot.x, slot.z);
+            aiSt.reloc[id] = { path, idx: path.length > 1 ? 1 : 0, tx: slot.x, tz: slot.z };
+          }
+          const rel = aiSt.reloc[id];
+          const wp = rel.path[Math.min(rel.idx, rel.path.length - 1)] || { x: slot.x, z: slot.z };
+          if (Math.hypot(wp.x - p.x, wp.z - p.z) <= 1.25 && rel.idx < rel.path.length - 1) {
+            rel.idx++;
+          }
+          const curWp = rel.path[Math.min(rel.idx, rel.path.length - 1)] || { x: slot.x, z: slot.z };
+          aiSt.intents[id] = { tx: curWp.x, tz: curWp.z, mode: 'parade', arrivalR: 1.1, yaw: slot.yaw, requiresRetract: immobile };
+        } else {
+          aiSt.intents[id] = { tx: slot.x, tz: slot.z, mode: 'parade', arrivalR: 1.35, yaw: slot.yaw, requiresRetract: immobile };
+        }
+        continue;
+      }
+    }
     const ord = aiSt.orders[id];
     if (ord) {
       if (ord.expiresAt <= aiSt.time) {
@@ -609,8 +727,31 @@ function aiUpdateIntents() {
         continue;
       }
     }
-    const rel = aiSt.reloc[id];
     const it = j.items[id];
+    const needGarage = !!(it && (it.role === 'standby' || it.done >= it.quota));
+    if (needGarage) {
+      const bay = getGarageSlot(id);
+      if (bay) {
+        const dist = Math.hypot(bay.x - p.x, bay.z - p.z);
+        if (dist > 1.6) {
+          if (!aiSt.reloc[id] || aiSt.reloc[id].tx !== bay.x || aiSt.reloc[id].tz !== bay.z) {
+            const path = aiFindPath(p.x, p.z, bay.x, bay.z, { machineId: id });
+            aiSt.reloc[id] = { path, idx: path.length > 1 ? 1 : 0, tx: bay.x, tz: bay.z };
+          }
+          const relG = aiSt.reloc[id];
+          const wp = relG.path[Math.min(relG.idx, relG.path.length - 1)] || { x: bay.x, z: bay.z };
+          if (Math.hypot(wp.x - p.x, wp.z - p.z) <= 1.35 && relG.idx < relG.path.length - 1) {
+            relG.idx++;
+          }
+          const curWp = relG.path[Math.min(relG.idx, relG.path.length - 1)] || { x: bay.x, z: bay.z };
+          aiSt.intents[id] = { tx: curWp.x, tz: curWp.z, mode: 'garage', arrivalR: 1.25, yaw: bay.yaw, requiresRetract: immobile };
+        } else {
+          aiSt.intents[id] = { tx: bay.x, tz: bay.z, mode: 'garage', arrivalR: 1.45, yaw: bay.yaw, requiresRetract: immobile };
+        }
+        continue;
+      }
+    }
+    const rel = aiSt.reloc[id];
     if (rel && rel.path && rel.path.length) {
       const wp = rel.path[Math.min(rel.idx, rel.path.length - 1)];
       const d = Math.hypot(wp.x - p.x, wp.z - p.z);
@@ -629,7 +770,7 @@ function aiUpdateIntents() {
       }
       continue;
     }
-    if (immobile) {
+    if (immobile || m?.isOnShuttle?.()) {
       aiSt.intents[id] = null;
       continue;
     }
@@ -638,7 +779,14 @@ function aiUpdateIntents() {
     const tx = aiClamp(p.x, Math.max(-bx, wx - 5.2), Math.min(bx, wx + 5.2));
     const tz = aiClamp(p.z, Math.max(-bz, wz - 5.2), Math.min(bz, wz + 5.2));
     if (Math.hypot(p.x - tx, p.z - tz) > 1.4) {
-      aiSt.intents[id] = { tx: +tx.toFixed(2), tz: +tz.toFixed(2), mode: 'zone', arrivalR: 1.3, requiresRetract: false };
+      if (Math.hypot(p.x - tx, p.z - tz) > 8.0 || aiIsCellBlocked(Math.round(tx), Math.round(tz), { machineId: id })) {
+        const path = aiFindPath(p.x, p.z, wx, wz, { machineId: id });
+        aiSt.reloc[id] = { path, idx: path.length > 1 ? 1 : 0, tx: wx, tz: wz };
+        const nwp = path[Math.min(1, path.length - 1)] || { x: wx, z: wz };
+        aiSt.intents[id] = { tx: nwp.x, tz: nwp.z, mode: 'reloc', arrivalR: 1.25, requiresRetract: immobile };
+      } else {
+        aiSt.intents[id] = { tx: +tx.toFixed(2), tz: +tz.toFixed(2), mode: 'zone', arrivalR: 1.3, requiresRetract: false };
+      }
     } else {
       aiSt.intents[id] = null;
     }
@@ -648,6 +796,7 @@ function aiUpdateIntents() {
 export function aiStep(dt) {
   const d = Math.min(0.1, Math.max(0, dt || 0));
   aiSt.time += d;
+  window.EM?.workflow?.step?.(d);
   aiStepJourney(d);
   aiUpdateIntents(d);
   aiRelayMachineTasks();
@@ -665,12 +814,81 @@ export function initAiEvents() {
   });
 }
 
+export function snapToParadeFormation() {
+  const bodies = window.EM?.phys?.getBody?.() || {};
+  for (const id of getMachineIds()) {
+    const m = window.EM?.machines?.[id];
+    const rig = m?.getRig?.();
+    const slot = getParadeSlot(id);
+    if (!rig?.root || !slot) continue;
+    m?.setSpeed?.(0);
+    if (bodies[id]) {
+      bodies[id].vx = 0;
+      bodies[id].vz = 0;
+      bodies[id].vyaw = 0;
+    }
+    rig.root.position.x = slot.x;
+    rig.root.position.z = slot.z;
+    rig.root.rotation.y = slot.yaw;
+    rig.root.position.y = window.EM?.world?.sampleHeight ? window.EM.world.sampleHeight(slot.x, slot.z) : rig.root.position.y;
+    if (aiSt.journey?.items?.[id]) aiSt.journey.items[id].arrived = true;
+    delete aiSt.reloc[id];
+    aiSt.intents[id] = { tx: slot.x, tz: slot.z, mode: 'parade', arrivalR: 1.5, yaw: slot.yaw, requiresRetract: false };
+  }
+  return true;
+}
+
+export function snapStandbyToGarage() {
+  const j = aiEnsureJourney();
+  const bodies = window.EM?.phys?.getBody?.() || {};
+  for (const id of getMachineIds()) {
+    const it = j.items?.[id];
+    if (!it || it.role !== 'standby') continue;
+    const m = window.EM?.machines?.[id];
+    const rig = m?.getRig?.();
+    const bay = getGarageSlot(id);
+    if (!rig?.root || !bay || m?.getState?.()?.ctrlMode === 'PLAYER') continue;
+    m?.setSpeed?.(0);
+    if (bodies[id]) {
+      bodies[id].vx = 0;
+      bodies[id].vz = 0;
+      bodies[id].vyaw = 0;
+    }
+    rig.root.position.x = bay.x;
+    rig.root.position.z = bay.z;
+    rig.root.rotation.y = bay.yaw;
+    rig.root.position.y = window.EM?.world?.sampleHeight ? window.EM.world.sampleHeight(bay.x, bay.z) : rig.root.position.y;
+    delete aiSt.reloc[id];
+    aiSt.intents[id] = { tx: bay.x, tz: bay.z, mode: 'garage', arrivalR: 1.45, yaw: bay.yaw, requiresRetract: false };
+    m?.update?.(0.016, {});
+  }
+  return true;
+}
+
+export function getNextWorkMachine(excludeId) {
+  const j = aiGetPhaseJourney(aiSt.phaseIdx);
+  const rank = { lead: 0, support: 1, standby: 2 };
+  const pending = (j?.machines || [])
+    .filter((m) => m.id !== excludeId && m.done < m.quota)
+    .sort((a, b) => (rank[a.role] ?? 9) - (rank[b.role] ?? 9));
+  if (pending.length) return pending[0].id;
+  const lead = window.EM?.score?.phaseCfg?.()?.lead || 'exc';
+  return lead !== excludeId ? lead : 'loa';
+}
+
 export const aiApi = {
   step: aiStep,
   getJobs: aiGetJobs,
   assignIntent: aiAssignIntent,
   getIntent: aiGetIntent,
   notifyArrived: aiNotifyArrived,
+  steerSafe: computeSafeDrive,
+  getParadeSlots: () => PARADE_SLOTS,
+  getGarageSlots: () => GARAGE_SLOTS,
+  isParadeAligned,
+  snapToParadeFormation,
+  snapStandbyToGarage,
+  getNextWorkMachine,
   isCellBlocked: aiIsCellBlocked,
   findPath: aiFindPath,
   getPhase: aiGetPhase,

@@ -12,11 +12,20 @@ import {
 } from '../../geo/builder.js';
 
 const ROL_CFG = {
-  SPAWN: [6.0, 0, 23.5],
+  SPAWN: [2.5, 0, 6.5],
   YAW0: -1.57,
-  LANES: [21.5, 23.5, 25.5],
-  X0: 0.0,
+  LANES: [7.8, 9.8, 11.6],
+  X0: -9.0,
   X1: 12.0,
+  PHASE_ZONES: [
+    { x0: -9.0, x1: 12.0, lanes: [7.8, 9.8, 11.6] },
+    { x0: -9.0, x1: 12.0, lanes: [7.8, 9.8, 11.6] },
+    { x0: 13.5, x1: 23.0, lanes: [3.8, 6.2, 8.6] },
+    { x0: -10.0, x1: 15.0, lanes: [2.2, 4.0, 5.8] },
+    { x0: 12.5, x1: 23.0, lanes: [3.8, 6.0, 8.2] },
+    { x0: 12.5, x1: 23.0, lanes: [3.8, 6.0, 8.2] },
+    { x0: -12.5, x1: 15.5, lanes: [2.2, 4.4, 6.6] }
+  ],
   MAX_V: 2.8,
   ACCEL: 2.2,
   DECEL: 3.6,
@@ -344,6 +353,7 @@ export function buildRolModule() {
     rolSt.cellPasses[key] = cnt;
     if (cnt > 6) rolSt.overCompacted++;
     rolSt.passes++;
+    window.EM?.workflow?.recordCompaction?.(dx, dz, rolSt.avgComp);
     if (rolSt.ctrlMode === 'PLAYER') {
       window.EM.audio?.playSfx?.('thud');
       window.EM.core.emit('player:process', { kind: 'rol-pass', machine: 'rol', work: 4 });
@@ -385,6 +395,16 @@ export function buildRolModule() {
       const arrR = intent.arrivalR || 1.2;
       if (dist <= arrR) {
         stepRolDrive(dt, 0, 0);
+        if (intent.mode === 'parade' || intent.mode === 'garage') {
+          rolSt.vibOn = false;
+          if (Number.isFinite(intent.yaw)) {
+            let dy = intent.yaw - r.rotation.y;
+            while (dy > Math.PI) dy -= Math.PI * 2;
+            while (dy < -Math.PI) dy += Math.PI * 2;
+            r.rotation.y += Math.sign(dy) * Math.min(Math.abs(dy), 1.8 * dt);
+          }
+          if (intent.mode === 'garage') rolSt.stage = 'GARAGE_STANDBY';
+        }
         window.EM?.ai?.notifyArrived?.('rol');
         return;
       }
@@ -400,31 +420,29 @@ export function buildRolModule() {
         thr = -0.5;
         str = -Math.max(-1, Math.min(1, bErr * 1.6));
       }
+      const safe = window.EM?.ai?.steerSafe?.('rol', intent.tx, intent.tz, thr, str);
+      if (safe) { thr = safe.thr; str = safe.str; }
       stepRolDrive(dt, thr, str);
       rolSt.stage = 'ROLL_PASS';
       return;
     }
-    const tz = ROL_CFG.LANES[rolSt.laneIdx];
-    const tx = rolSt.dir > 0 ? ROL_CFG.X1 : ROL_CFG.X0;
+    const phaseIdx = Math.min(ROL_CFG.PHASE_ZONES.length - 1, Math.max(0, window.EM?.ai?.getPhase?.()?.idx || 0));
+    const pz = ROL_CFG.PHASE_ZONES[phaseIdx] || ROL_CFG.PHASE_ZONES[0];
+    const tz = pz.lanes[rolSt.laneIdx % pz.lanes.length];
+    const tx = rolSt.dir > 0 ? pz.x1 : pz.x0;
     let err = Math.atan2(-(tx - r.position.x), -(tz - r.position.z)) - r.rotation.y;
     while (err > Math.PI) err -= Math.PI * 2;
     while (err < -Math.PI) err += Math.PI * 2;
     let str = Math.max(-1, Math.min(1, err * 1.8));
-    for (const id of ['exc', 'loa', 'drl', 'gar']) {
-      const op = window.EM.machines[id]?.getRig?.()?.root?.position;
-      if (op && Math.hypot(r.position.x - op.x, r.position.z - op.z) < 6.4) {
-        let e = Math.atan2(-(r.position.x - op.x), -(r.position.z - op.z)) - r.rotation.y;
-        while (e > Math.PI) e -= Math.PI * 2;
-        while (e < -Math.PI) e += Math.PI * 2;
-        str = Math.max(-1, Math.min(1, e * 1.8));
-      }
-    }
+    let thr = 0.55;
+    const safe = window.EM?.ai?.steerSafe?.('rol', tx, tz, thr, str);
+    if (safe) { thr = safe.thr; str = safe.str; }
     const dist = Math.hypot(tx - r.position.x, tz - r.position.z);
-    stepRolDrive(dt, 0.55, str);
+    stepRolDrive(dt, thr, str);
     rolSt.stage = dist < 1.5 ? 'TURN_LANE' : 'ROLL_PASS';
-    if (dist < 1.3 || rolSt.stageT > 6.5) {
+    if (dist < 1.3 || rolSt.stageT > 8.5) {
       rolSt.dir *= -1;
-      rolSt.laneIdx = (rolSt.laneIdx + 1) % ROL_CFG.LANES.length;
+      rolSt.laneIdx = (rolSt.laneIdx + 1) % pz.lanes.length;
       rolSt.stageT = 0;
     }
     if (rolSt.pulseT >= 0.45 && Math.abs(rolSt.v) > 0.25) {
@@ -518,6 +536,7 @@ export function buildRolModule() {
       rolSt.ctrlMode = m || (rolSt.ctrlMode === 'AI' ? 'PLAYER' : 'AI');
     },
     isImmobileDuringWork,
+    isOnShuttle: () => (window.EM?.ai?.getPhase?.()?.idx || 0) < 7,
     onWallHit(nx, nz) {
       const r = rolSt.rig?.root;
       if (!r) return;

@@ -8,23 +8,26 @@ const KIND_ZH = { principle: '原理卡', structure: '结构卡', process: '工�
 const KIND_KEYS = [['principle', '原理'], ['structure', '结构'], ['process', '工序']];
 const UI_LEAD_ZH = { exc: '挖掘机', loa: '装载机', drl: '旋挖钻机', gar: '垃圾车', rol: '压路机', crn: '起重机', mix: '搅拌车', dmp: '运沙车' };
 const UI_ORDER = ['exc', 'loa', 'drl', 'gar', 'rol', 'crn', 'mix', 'dmp'];
+let lastCollisionToastT = 0;
+let lastPropToastT = 0;
+let lastViolationToastT = 0;
 const UI_STAGE_ZH = {
-  IDLE: '待命', DIG_LOWER: '下斗切土', DIG_CURL: '收斗装土', SWING_DUMP: '回转卸土', DUMP: '卸土堆料', BACKFILL: '回填平整',
+  IDLE: '待命', GARAGE_STANDBY: '车库待机', DIG_LOWER: '下斗切土', DIG_CURL: '收斗装土', SWING_DUMP: '回转卸土', DUMP: '卸土堆料', BACKFILL: '回填平整', MOVE_STATION: '沿坑移位',
   SEEK_PILE: '寻找土堆', APPROACH: '驶向料堆', SCOOP: '铲装土方', HAUL: '转运土方', BACKOUT: '倒车退出',
-  LEVEL_MAST: '桅杆调平', DRILL_DOWN: '旋挖钻进', EXTRACT_SPOIL: '提钻排渣', NEXT_PILE: '移位下桩',
-  ROUTE: '场内巡运', DEPLOY_HOPPER: '展开料斗', PACK_CYCLE: '推板压实', UNLOAD: '倾卸清运',
+  LEVEL_MAST: '桅杆调平', DRILL_DOWN: '旋挖钻进', EXTRACT_SPOIL: '提钻排渣', NEXT_PILE: '沿建筑移位',
+  ROUTE: '场内巡运', DEPLOY_HOPPER: '展开料斗', PACK_CYCLE: '推板压实', EXIT_TO_STATION: '出城送垃圾站', UNLOAD: '转运站倾卸', RETURN_SITE: '返场清运',
   SCAN_PAD: '规划碾压', ROLL_PASS: '振动碾压', TURN_LANE: '换行掉头',
-  DEPLOY_OUTRIGGERS: '支腿展开', SLEW_PICK: '回转吊取', HOIST_SWING: '起升转臂', PLACE_BEAM: '就位安装', RETURN: '空钩归位',
+  DEPLOY_OUTRIGGERS: '支腿展开', SLEW_PICK: '回转吊取', HOIST_SWING: '起升转臂', PLACE_BEAM: '就位安装', RETURN: '空钩归位', RETRACT_MOVE: '收腿转场', TRAVEL_PAD: '移位换跨',
   LOAD_PLANT: '搅拌站接料', HAUL_MIX: '搅拌运输', POUR: '溜槽浇筑', RINSE: '返程冲洗',
   LOAD_SAND: '料场装沙', HAUL_SAND: '重载运沙', TIP_DUMP: '举斗卸沙', RETURN_YARD: '空车返场'
 };
 const UI_MACH_INFO = {
   exc: { k: '1', zh: '挖掘机', short: '挖机', hint: 'W/S 行走 · A/D 回转 · W+A/D 差速 · ↑↓ 臂距 · ←→ 高度 · 空格 挖/卸 · Esc 交回 AI' },
   loa: { k: '2', zh: '装载机', short: '装载', hint: 'W/S 行驶 · A/D 铰接转向 · R/F 动臂 · T/G 铲斗 · 空格 铲/卸 · Shift 精控 · Esc 交回 AI' },
-  drl: { k: '3', zh: '旋挖钻机', short: '钻机', hint: 'W/S 钻压 · A/D 转向 · E/Q 转速 · ↑↓←→ 桅杆调平 · R 提钻 · F 护筒 · Esc 交回 AI' },
-  gar: { k: '4', zh: '垃圾车', short: '垃圾', hint: 'W/S 行驶 · A/D 转向 · F 后斗举升 · 空格 推板压缩 · Esc 交回 AI' },
+  drl: { k: '3', zh: '旋挖钻机', short: '钻机', hint: '未开钻 W/S 移位 · A/D 转向 · E/Q 转速 · W/S 钻压 · R 提钻 · F 护筒 · Esc 交回 AI' },
+  gar: { k: '4', zh: '垃圾车', short: '垃圾', hint: 'W/S 行驶 · A/D 转向 · F 后斗 · 空格 压实/垃圾站倾倒 · Esc 交回 AI' },
   rol: { k: '5', zh: '压路机', short: '压路', hint: 'W/S 行驶 · A/D 铰接转向 · V 开关振动 · Esc 交回 AI' },
-  crn: { k: '6', zh: '起重机', short: '吊车', hint: 'X 支腿 · A/D 回转 · W/S 变幅 · R/F 伸臂 · Q/E 卷扬升降 · Esc 交回 AI' },
+  crn: { k: '6', zh: '起重机', short: '吊车', hint: '收腿时 WASD 驾驶 · X 支腿 · A/D 回转 · W/S 变幅 · R/F 伸臂 · Q/E 卷扬 · Esc 交回 AI' },
   mix: { k: '7', zh: '搅拌车', short: '搅拌', hint: 'W/S 行驶 · A/D 转向 · F 展开溜槽 · R 快转 · 空格 反转浇筑 · Esc 交回 AI' },
   dmp: { k: '8', zh: '运沙车', short: '运沙', hint: 'W/S 行驶 · A/D 转向 · R/F 举升/降斗 · 空格 举斗卸沙 · Esc 交回 AI' }
 };
@@ -138,8 +141,9 @@ function uiSyncSelectedHud() {
   const jTask = window.EM.ai?.getMachineTask?.(id);
   const elM = document.getElementById('hud-mach'), elBtn = document.getElementById('btn-takeover'), elH = document.getElementById('hud-hint');
   if (elM) {
-    const taskPart = jTask ? `${jTask.taskZh} (${Math.min(jTask.quota, Math.floor(jTask.done))}/${jTask.quota})` : stageZh;
-    const txt = `${inf.zh} · ${isPl ? '玩家操控' : '自动施工'} · ${taskPart}`;
+    const standbyAtGarage = st.stage === 'GARAGE_STANDBY' || (jTask?.role === 'standby' && st.stage === 'IDLE');
+    const taskPart = standbyAtGarage ? '车库待机' : (jTask ? `${jTask.taskZh} (${Math.min(jTask.quota, Math.floor(jTask.done))}/${jTask.quota})` : stageZh);
+    const txt = `${inf.zh} · ${isPl ? '玩家操控' : (standbyAtGarage ? '车库待机' : '自动施工')} · ${standbyAtGarage && jTask ? jTask.taskZh : taskPart}`;
     if (elM.textContent !== txt) elM.textContent = txt;
     elM.dataset.phaseTask = jTask ? `${jTask.roleZh}:${jTask.taskZh}:${jTask.done}/${jTask.quota}` : '';
   }
@@ -211,10 +215,16 @@ function uiRenderPhasePop(force) {
   const el = uiSt.phaseEl, snap = uiPhaseSnap(uiSt.phaseInspectIdx);
   if (!el || !snap || !uiSt.phaseOpen) return;
   const j = window.EM.ai?.getPhaseJourney?.(snap.idx);
+  const wf = window.EM.workflow?.getStats?.();
+  const chainTxt = window.EM.workflow?.getPhaseChainSummary?.(snap.idx) || '';
   const jSig = j ? j.machines.map((m) => `${m.id}:${m.done}/${m.quota}:${m.status}`).join('|') : '';
-  const sig = `${snap.idx}:${snap.pct}:${snap.work}:${snap.usedMin}:${jSig}`;
+  const wfSig = wf ? `${wf.pitSpoil}:${wf.wastePile}:${wf.cityDisposed}:${wf.sandDelivered}:${wf.pilesDrilled}:${wf.beamsInstalled}` : '';
+  const sig = `${snap.idx}:${snap.pct}:${snap.work}:${snap.usedMin}:${jSig}:${wfSig}`;
   if (!force && uiSt.ppSig === sig) return;
   uiSt.ppSig = sig;
+  const wfLine = chainTxt
+    ? `<div style="padding:5px 7px;background:var(--ui-ink-65);border:1px solid var(--green);border-radius:4px;font-size:11px;line-height:1.45"><div style="color:var(--green);font-weight:700">🔗 协同工程链</div><div style="color:var(--ui-text)">${chainTxt}</div>${wf ? `<div style="color:var(--concrete);margin-top:2px;font-variant-numeric:tabular-nums">土堆 ${wf.pitSpoil}m³ · 废料 ${wf.wastePile}m³ · 出城送站 ${wf.cityDisposed}t · 供沙 ${wf.sandDelivered}m³ · 成桩 ${wf.pilesDrilled} · 吊装 ${wf.beamsInstalled}</div>` : ''}</div>`
+    : '';
   const nextLine = snap.nextP ? `解锁条件：进度达 100% 解锁 ${snap.nextP.id} ${snap.nextP.nameZh}` : '下一阶段：全部完成 · 超市交付验收';
   const stTag = snap.past ? '（已完成）' : (snap.isCur ? '（当前进行）' : '（未开始）');
   const rows = (j?.machines || []).map((m) => {
@@ -234,6 +244,7 @@ function uiRenderPhasePop(force) {
     + '<button id="pp-close" class="hud-btn" type="button" style="padding:1px 7px;font-size:12px">×</button></div>'
     + `<div class="hud-readout" style="padding:1px 4px">本阶段目标：${snap.goalZh}</div>`
     + `<div class="hud-readout" style="padding:1px 4px">工量 ${snap.work}/${snap.targetWork}（${snap.pct}%） · 车队工序 ${j ? `${j.totalDone}/${j.totalQuota}` : ''} · 参考 ${snap.refMin} 分</div>`
+    + wfLine
     + `<div id="pp-journey-list" style="display:flex;flex-direction:column;gap:4px">${rows}</div>`
     + `<div class="hud-readout" style="padding:1px 4px;color:var(--yellow-lt)">${nextLine}</div>`
     + `<button id="pp-lead" class="hud-btn" type="button" style="margin-top:2px;background:linear-gradient(180deg,var(--yellow-lt),var(--ui-warn));border:2px solid var(--ink-brown);color:var(--ink-brown);font-weight:700">接管主力：${snap.leadZh} (1.5×)</button></div>`;
@@ -342,6 +353,18 @@ function syncUi(force) {
   }
   if (elM) elM.textContent = uiSt.open ? '暂停 · 0x' : (core.state.mode === 'Operating' ? '操作态 · 玩家' : `沙盘态 · ${core.state.timeScale}x`);
   if (elC?.parentNode) {
+    let elResBtn = document.getElementById('btn-show-result');
+    if (!elResBtn) {
+      elResBtn = document.createElement('button');
+      elResBtn.id = 'btn-show-result';
+      elResBtn.type = 'button';
+      elResBtn.className = 'hud-btn';
+      elResBtn.style.cssText = 'display:none;padding:3px 8px;font-size:11px;border-color:var(--yellow);color:var(--yellow-lt)';
+      elResBtn.textContent = '🏆 验收成绩单';
+      elResBtn.onclick = () => uiShowResult();
+      elC.parentNode.appendChild(elResBtn);
+    }
+    elResBtn.style.display = snap.done && !uiSt.resultOpen ? 'inline-block' : 'none';
     let elT = document.getElementById('hud-timer');
     if (!elT) { elT = document.createElement('span'); elT.id = 'hud-timer'; elT.className = 'hud-readout'; elC.parentNode.appendChild(elT); }
     const chOn = !!window.EM.score?.challenge?.();
@@ -406,10 +429,10 @@ function uiShowResult() {
     + `<div style="font-size:13px;color:var(--ui-text);padding:8px 10px;border:1px solid var(--iron);background:var(--ui-ink-65)">${UI_RES_REMARK[g.stars] || UI_RES_REMARK[3]}</div>`
     + '<div style="border-top:1px solid var(--iron);margin-top:12px;padding-top:12px;display:flex;gap:12px;justify-content:center">'
     + '<button id="res-again" class="hud-btn" type="button">再来一局</button>'
-    + '<button id="res-free" class="hud-btn" type="button" style="background:transparent;color:var(--ui-text);border:2px solid var(--iron);box-shadow:none">继续沙盘</button>'
+    + '<button id="res-free" class="hud-btn" type="button" style="background:transparent;color:var(--ui-text);border:2px solid var(--iron);box-shadow:none">👀 自由观赏阵列</button>'
     + '</div></div></div>';
   el.querySelector('#res-again').onclick = () => { window.EM.audio?.playClick?.(); window.EM.score?.resetAll?.(); };
-  el.querySelector('#res-free').onclick = () => { window.EM.audio?.playClick?.(); uiHideResult(); };
+  el.querySelector('#res-free').onclick = () => { window.EM.audio?.playClick?.(); uiHideResult(); window.EM.cameraCtrl?.reset?.(); };
   uiClosePhasePop(); uiHideQuickMenu();
   uiSt.resultOpen = true; el.style.display = 'flex';
   window.EM?.mobile?.sync?.();
@@ -424,10 +447,14 @@ onAgeModeChange(() => {
 });
 
 const UI_PHASE_OPEN = [
-  '开工清表，挖掘机先整平场地。', '基坑开挖启动，挖机主力下挖标高。',
-  '桩基进场，钻孔机先就位。', '垫层摊铺完成，压路机分层压实。',
-  '钢结构进场，吊车稳起主梁柱。', '主体封顶阶段，吊装屋面与围护墙。',
-  '最后铺装场坪道路，压路机来收尾。', '收尾验收倒计时，超市即将开业交付！'
+  '工程正式开工啦，我们先请挖掘机清理表土，垃圾车负责把杂物运出工地。',
+  '现在进入基坑开挖阶段，由挖掘机主力向下挖出超市地下基础。',
+  '旋挖钻机已经就位，接下来我们要沿着超市主体打下稳固的桩基。',
+  '基础垫层铺好了，压路机来回压实地面，让地基更加平整结实。',
+  '钢结构材料进场了，汽车吊伸展支腿，把大钢梁一跨一跨吊装就位。',
+  '超市主体开始封顶了，大家配合吊装屋面板，让大卖场成形。',
+  '最后一步是门前广场铺装和路边硬化，压路机收尾压实就大功告成啦。',
+  '全部施工圆满完成，机队正在超市门前整整齐齐列队迎接开业！'
 ];
 
 function uiAnnouncePhase(idx) {
@@ -469,9 +496,43 @@ export function initUiEvents() {
     syncUi(true);
   });
   window.EM?.core?.on?.('game:done', () => {
-    window.EM?.toast?.('🏆 P0–P7 全部施工完成 · 超市正式开业！', 4000);
-    uiShowResult();
+    window.EM?.releaseControl?.();
+    window.EM?.toast?.('🏆 P0–P7 全部施工完成 · 全机队分列检阅！', 4000);
+    if (window.EM?.polish?.startVictoryParade) {
+      window.EM.polish.startVictoryParade(() => {
+        uiShowResult();
+        syncUi(true);
+      });
+    } else {
+      uiShowResult();
+    }
     syncUi(true);
+  });
+  window.EM?.core?.on?.('collision', (ev) => {
+    if (!ev?.playerInvolved && ev?.tier !== 'heavy') return;
+    const now = Date.now();
+    if (now - lastCollisionToastT < 3500) return;
+    lastCollisionToastT = now;
+    const aZh = UI_LEAD_ZH[ev?.a] || ev?.a || '机械';
+    const bZh = ev?.b && ev.b !== 'static' ? (UI_LEAD_ZH[ev.b] || ev.b) : '场地设施';
+    window.EM?.toast?.(`⚠ ${aZh} 与 ${bZh} 发生碰撞，请留意安全间距`, 2400);
+  });
+  window.EM?.core?.on?.('prop:damaged', (ev) => {
+    if (!ev) return;
+    const now = Date.now();
+    if (now - lastPropToastT < 2000) return;
+    lastPropToastT = now;
+    window.EM?.toast?.(`💥 撞击${ev.labelZh || '场地设施'}！安全分 -${ev.penalty ?? 2}`, 2600);
+  });
+  window.EM?.core?.on?.('violation', (ev) => {
+    if (ev?.toasted || ev?.kind === 'redLight') return;
+    const now = Date.now();
+    if (now - lastViolationToastT < 2500) return;
+    lastViolationToastT = now;
+    const msg = ev?.msg || (ev?.kind === 'offsite_restricted'
+      ? '⚠ 履带/场内重机禁止驶出工地进入市政道路（-8分）'
+      : '⚠ 违反安全规范！安全分 -8');
+    window.EM?.toast?.(msg, 3000);
   });
   window.EM?.core?.on?.('achievement:unlock', (ev) => {
     if (!ev) return;
@@ -505,5 +566,5 @@ export const uiApi = {
   announcePhase: uiAnnouncePhase,
   showQuickMenu: uiShowQuickMenu,
   hideQuickMenu: uiHideQuickMenu,
-  isBusy: () => uiSt.open || uiSt.resultOpen || studioDrawer.isOpen() || !!window.EM?.labs?.isOpen?.() || !!window.EM?.inspect?.isOpen?.()
+  isBusy: () => uiSt.open || uiSt.resultOpen || studioDrawer.isOpen() || !!window.EM?.labs?.isOpen?.() || !!window.EM?.inspect?.isOpen?.() || !!window.EM?.startScreen?.isOpen?.()
 };

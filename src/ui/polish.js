@@ -4,19 +4,24 @@ const PL_MAIN = { exc: '空格 挖/卸', loa: '空格 铲/卸', drl: 'R/F 提钻
 const PL_WTH = ['sunny', 'dust', 'rain'], PL_WTH_ZH = { sunny: '晴', dust: '尘', rain: '雨' }, PL_SPD = [1, 2, 4];
 const PL_OB_KEY = 'em_onboard_v15';
 const PL_OB_STEPS = ['① 按 1 上机', '② 空格挖一斗', '③ 开走卸土', '④ Esc 交还'];
+const PL_WELCOME_TEXT = '欢迎来到超级市场建设工地。数字键一到八接管机械，点击机械或地面可以打开快捷菜单。';
 const plSt = {
   hooked: false, keysBound: false, toolsEl: null, guideEl: null, tourEl: null, obEl: null, saveEl: null, volEl: null, achEl: null,
   obOpen: false, obStep: 0, obTm: 0, a11y: false, tour: false, help: false, saveOpen: false, volOpen: false, achOpen: false,
   tourIdx: 0, tourT: 0, tourAng: 0, idleAcc: 0, _lastW: 'sunny',
+  victoryT: 0, victoryActive: false, victoryDoneCb: null,
   guideMach: null, guideT: 0, guideDone: new Set(), guideFlags: [false, false, false], greet: false,
   vol: { music: 0.5, sfx: 0.8, voice: 0.95 }
 };
 const PL_VOICE = {
-  exc: '挖掘机，一铲一铲挖开表土，装满后回转卸土。', loa: '装载机，用铲斗把松土推起，装进自卸车。',
-  drl: '旋挖钻机，钻杆下压旋转，成孔后灌注混凝土。', gar: '垃圾车，沿作业面清运建筑垃圾。',
-  rol: '压路机，振动碾压，把松土一层层压实。', crn: '汽车吊，吊起钢梁与预制件，回转就位。',
-  mix: '混凝土搅拌车，滚筒一直转，把拌匀的水泥砂浆送到工地浇筑。',
-  dmp: '大型运沙车，多级油缸顶起大货斗，把金黄沙石运到场坪卸平。'
+  exc: '这里是挖掘机，正挥动大臂把基坑里的泥土一斗一斗挖出来。',
+  loa: '装载机开足马力，把松散的土石和沙料铲起装车。',
+  drl: '旋挖钻机正在稳稳下钻，为超市主体打出一排坚固的承重桩。',
+  gar: '垃圾车一路收集工地边角的建筑废料，洗完轮胎送到城外垃圾站。',
+  rol: '压路机开启振动钢轮，把施工便道和超市前广场一遍遍压平。',
+  crn: '汽车吊支腿已撑稳，正把钢筋和钢梁缓缓吊向超市主体上方。',
+  mix: '混凝土搅拌车滚筒不停转动，把刚拌好的水泥砂浆送到浇筑点。',
+  dmp: '大型运沙车往返原料场和工地之间，卸下金黄的砂石铺垫场地。'
 };
 
 function plReducedMotion() { return typeof window !== 'undefined' && !!window.matchMedia?.('(prefers-reduced-motion: reduce)')?.matches; }
@@ -93,6 +98,47 @@ function plToggleTour(force) {
   return plSt.tour;
 }
 
+function plStartVictoryParade(onDone) {
+  plSt.victoryActive = true;
+  plSt.victoryT = 0;
+  plSt.victoryDoneCb = typeof onDone === 'function' ? onDone : null;
+  if (plSt.tour) plToggleTour(false);
+  window.EM?.ai?.snapToParadeFormation?.();
+  const cols = ['YELLOW_LT', 'GREEN', 'RED', 'CLOUD'];
+  for (let b = 0; b < 3; b++) {
+    const cx = -3 + b * 6;
+    const cz = 10 + (b % 2) * 8;
+    for (let i = 0; i < 8; i++) {
+      const a = (i / 8) * Math.PI * 2;
+      window.EM?.phys?.spawnFX?.(cx, 6.5, cz, Math.cos(a) * 3.8, 4.2 + Math.random() * 2.5, Math.sin(a) * 3.8, 2.4, 1.8, 4.2, cols[i % cols.length]);
+    }
+  }
+}
+
+function plStopVictoryParade(triggerCb = false) {
+  if (!plSt.victoryActive) return;
+  plSt.victoryActive = false;
+  const cb = plSt.victoryDoneCb;
+  plSt.victoryDoneCb = null;
+  if (triggerCb && cb) cb();
+}
+
+function plApplyVictoryCamera(camera, dt) {
+  if (!plSt.victoryActive || !camera) return false;
+  plSt.victoryT += dt || 0.016;
+  const t = Math.min(1, plSt.victoryT / 3.2);
+  const ease = 1 - Math.pow(1 - t, 3);
+  const cx = 3.0 + Math.sin(ease * 0.65) * 4.5;
+  const cz = 34.0 - ease * 10.0;
+  const cy = 18.0 - ease * 4.5;
+  camera.position.set(cx, cy, cz);
+  camera.lookAt(3.0, 2.2, 6.0);
+  if (plSt.victoryT >= 3.2) {
+    plStopVictoryParade(true);
+  }
+  return true;
+}
+
 function plApplyTourCamera(camera, dt) {
   if (!plSt.tour || !camera) return false;
   const rig = window.EM.machines[PL_IDS[plSt.tourIdx]]?.getRig?.();
@@ -124,7 +170,7 @@ function plStartGuide(id) {
     document.body.appendChild(d); plSt.guideEl = d;
   }
   plSt.guideMach = id; plSt.guideT = 0; plSt.guideFlags = [false, false, false];
-  window.EM.audio?.speak?.(`${PL_NAMES[id]} 引导：W S 行走，A D 转向，${PL_MAIN[id]} 是主作业键。`);
+  window.EM.audio?.speak?.(`你现在驾驶的是${PL_NAMES[id]}，试试前后行驶、左右转向，跟着地面的金色光圈完成这一轮作业吧。`, { pri: 1, key: `guide:${id}` });
   plRenderGuide(); plSyncDom();
 }
 
@@ -213,10 +259,12 @@ function plToggleSave(force) {
 function plRenderVol() {
   if (!plSt.volEl || !plSt.volOpen) return;
   const v = plGetStats().vol, vi = window.EM.audio?.getVoiceInfo?.() || { style: 'warm', styleLabel: '暖声解说', voiceName: '' };
+  const ra = window.EM.audio?.getStats?.()?.realAssets;
+  const srcTag = ra?.buffersLoaded > 0 ? `实录音源(${ra.buffersLoaded})` : '合成备胎';
   const row = (k, lbl, val) => `<div style="display:flex;align-items:center;gap:6px"><label for="vol-${k}" style="min-width:34px">${lbl}</label><input id="vol-${k}" data-vk="${k}" type="range" min="0" max="100" step="5" value="${Math.round(val * 100)}" style="flex:1;accent-color:var(--yellow)"><span id="vp-${k}" style="min-width:32px;text-align:right">${Math.round(val * 100)}%</span></div>`;
   const vBtns = [['warm', '暖声解说'], ['calm', '沉稳指挥'], ['chime', '柔和提示音']].map(([k, lbl]) => `<button class="hud-btn pl-vs ${vi.style === k ? 'is-on' : 'is-off'}" data-vs="${k}" type="button" style="flex:1;padding:2px 4px;font-size:10px">${lbl}</button>`).join('');
   plSt.volEl.innerHTML = '<div class="hazard"></div><div style="padding:8px 10px;display:flex;flex-direction:column;gap:6px;font-size:12px">'
-    + '<div style="display:flex;justify-content:space-between;align-items:center"><strong style="color:var(--yellow-lt)">音频混音调节</strong><button id="vol-x" class="hud-btn" type="button" style="padding:1px 6px;font-size:11px">×</button></div>'
+    + `<div style="display:flex;justify-content:space-between;align-items:center"><strong style="color:var(--yellow-lt)">音频混音调节 <span style="color:var(--concrete);font-size:10px;font-weight:400">· ${srcTag}</span></strong><button id="vol-x" class="hud-btn" type="button" style="padding:1px 6px;font-size:11px">×</button></div>`
     + row('music', '音乐', v.music) + row('sfx', '音效', v.sfx) + row('voice', '语音', v.voice)
     + `<div style="display:flex;flex-direction:column;gap:3px"><div style="display:flex;justify-content:space-between;align-items:center;font-size:11px"><span>解说音色</span><span style="color:var(--concrete);max-width:150px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${vi.voiceName || vi.styleLabel}</span></div><div style="display:flex;gap:4px">${vBtns}</div></div>`
     + `<div style="display:flex;justify-content:space-between;align-items:center"><span>施工节奏音(R)</span><button id="pl-rhy" class="hud-btn ${v.rhythm ? 'is-on' : 'is-off'}" type="button" style="padding:2px 8px;font-size:11px">${v.rhythm ? '节奏音:开' : '节奏音:关'}</button></div></div>`;
@@ -353,13 +401,14 @@ function plToggleHelp(force) {
     el = document.createElement('div'); el.id = 'hud-help'; el.className = 'hud-panel';
     el.style.cssText = 'right:12px;z-index:46;padding:10px 12px;max-width:364px;font-size:12px;line-height:1.6';
     el.innerHTML = '<div style="color:var(--yellow-lt);font-weight:700;margin-bottom:6px">操作与功能指南 · H 收起</div>'
-      + '<div><strong style="color:var(--yellow-lt)">驾驶：</strong>1–6 选机接管 · 双击机器直接接管 · W/S 行走 · A/D 转向/回转 · Shift 精控 · Esc 交回 AI</div>'
+      + '<div><strong style="color:var(--yellow-lt)">驾驶：</strong>1–8 选机接管 · 双击机器直接接管 · W/S 行走 · A/D 转向/回转 · Shift 精控 · Esc 交回 AI</div>'
       + '<div><strong style="color:var(--yellow-lt)">施工：</strong>↑↓ 臂距 · ←→ 高度 · 空格 挖/卸/压 · 装载机 R/F 动臂 · T/G 铲斗 · 点塔吊灯/道闸/洗车槽（L/G/K）切换设施</div>'
       + '<div><strong style="color:var(--yellow-lt)">观察：</strong>拖拽转视角 · Shift+拖拽平移 · 滚轮/双指缩放 · Home 归位 · I 解剖 · C 驾驶舱 · N 切天气 · U 安全鸣笛</div>'
       + '<div><strong style="color:var(--yellow-lt)">声音：</strong>M 静音 · B 音乐 · Y 语音 · R 施工节奏音 · 知识卡内含小实验与朗读</div>'
-      + '<div style="margin-top:6px"><button id="help-reob" class="hud-btn" type="button" style="font-size:11px;padding:2px 8px">重看新手引导</button></div>';
+      + '<div style="margin-top:6px;display:flex;gap:6px;flex-wrap:wrap"><button id="help-reob" class="hud-btn" type="button" style="font-size:11px;padding:2px 8px">重看新手引导</button><button id="btn-help-start" class="hud-btn" type="button" style="font-size:11px;padding:2px 8px">返回封面与须知</button></div>';
     document.body.appendChild(el);
     el.querySelector('#help-reob').onclick = () => { window.EM.audio?.playClick?.(); plStartOnboard(true); };
+    el.querySelector('#btn-help-start').onclick = () => { window.EM.audio?.playClick?.(); plToggleHelp(false); window.EM.startScreen?.open?.(); };
   }
   if (el) { if (on) el.style.top = plPopTop(); el.style.display = on ? 'block' : 'none'; }
   if (on && !plSt.obOpen) plStartOnboard(true);
@@ -369,6 +418,7 @@ function plToggleHelp(force) {
 
 function plOnKey(code) {
   plSt.idleAcc = 0;
+  if (plSt.victoryActive && plSt.victoryT > 0.6) plStopVictoryParade(true);
   if (plSt.tour) plToggleTour(false);
   if (!plSt.guideMach) return;
   const f = plSt.guideFlags;
@@ -398,20 +448,28 @@ function plStep(dt) {
   }
 }
 
+function plTriggerWelcome(delayMs = 0) {
+  if (plSt.greet) return false;
+  plSt.greet = true;
+  if (delayMs > 0) setTimeout(() => window.EM?.audio?.speak?.(PL_WELCOME_TEXT), delayMs);
+  else window.EM?.audio?.speak?.(PL_WELCOME_TEXT);
+  return true;
+}
+
 export function initPolishBindings() {
   if (typeof window !== 'undefined' && window.addEventListener && !plSt.keysBound) {
     plSt.keysBound = true;
     window.addEventListener('keydown', (e) => {
+      if (window.EM?.startScreen?.isOpen?.()) return;
       if (e.code === 'KeyH') { e.preventDefault(); plToggleHelp(); return; }
       plOnKey(e.code);
     });
     window.addEventListener('pointerdown', (e) => {
+      if (window.EM?.startScreen?.isOpen?.()) return;
       plSt.idleAcc = 0;
+      if (plSt.victoryActive && plSt.victoryT > 0.6) plStopVictoryParade(true);
       if (plSt.tour && e.target?.id !== 'pl-tour') plToggleTour(false);
-      if (!plSt.greet) {
-        plSt.greet = true;
-        setTimeout(() => window.EM?.audio?.speak?.('欢迎来到超级市场建设工地。数字键一到六接管机械，点击机械或地面可以打开快捷菜单。'), 500);
-      }
+      plTriggerWelcome(500);
     });
     window.EM?.core?.on?.('mode', (m) => {
       if (!plSt.obOpen) return;
@@ -437,6 +495,9 @@ export const polishApi = {
   cycleSpeed: plCycleSpeed,
   skipGuide: plSkipGuide,
   applyTourCamera: plApplyTourCamera,
+  startVictoryParade: plStartVictoryParade,
+  stopVictoryParade: plStopVictoryParade,
+  applyVictoryCamera: plApplyVictoryCamera,
   toggleHelp: plToggleHelp,
   toggleVol: plToggleVol,
   toggleSave: plToggleSave,
@@ -444,5 +505,6 @@ export const polishApi = {
   closePops: () => plClosePopPanels(),
   startOnboard: plStartOnboard,
   skipOnboard: () => plFinishOnboard(false),
+  triggerWelcome: () => plTriggerWelcome(0),
   getStats: plGetStats
 };

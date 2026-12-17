@@ -110,3 +110,20 @@
 - **R9 mach-exc 三工序**：只改了 3 块（`mach-exc` 184 行、`phys` 180 行、`boot` 96 行），`world` 与其余 10 块 REGION 逐字节未变（按块哈希比）；`?pose=edge`/`KeyP`/`URLSearchParams` 脚手架已全删（grep 无命中）；`dig`/`deposit`/`compact` 都由 `phys.contacts.bucketSphere.touching` 门控；`btn-takeover` 真的切 AI↔玩家；相机跟随 + 滚轮 8–400m。围栏 0、`look` 外 hex 0、TODO 17→13。判定：通过（玩法维度）。
 - **R9 发现的 bug（留给 score 轮）**：`excSt.phasePct = Math.min(100, Math.round(excSt.totalDumped * 6))`——倒 0.167 m³ 就 100%，进度条是假的；截图里 100% 与它文字里的 33% 都来自这行。正确做法是 `phasePct = totalDumped / phases[].targetM3`，目标方量进 `data`。
 - **外形仍未动**：`EXC_` 命名对象 13 个里 4 个是常量（`EXC_CFG`/`EXC_LOAD`/`EXC_ROOT`/`EXC_TURRET`），实际几何还是 9 个盒子，`*_PIVOT` 一个都没有。R-AC-21 六条全不过，符合预期（下一轮做）。
+
+## v2.2 体验全面优化（2026-12-03）
+- **AI 协作避撞与安全评分**：新增 [src/ai/avoidance.js](src/ai/avoidance.js)（`computeSafeDrive` 动态机间避让/优先让行、静态障碍前瞻），修正 `mix`/`dmp`/`loa`/`rol` 冲突航点，卡死脱困缩短至 6s，物理碰撞防连环扣分（3.5s 冷却 + 碰撞中文提示）。
+- **接管 3D 任务路线与检查点**：新增 [src/ai/routes.js](src/ai/routes.js)，为 8 机生成地面发光路径、流向箭头与分步光圈检查点；完成一轮给予额外工量，配额达成提供一键切换下一主力机。
+- **接管居中跟拍与输入修复**：`main.js` 接管锁定机器居中（`panX/panZ=0`）并按机型定制工作视距、柔和车尾追尾与 4s 手动环绕冷静期；修复沙盘未接管时误控挖机输入问题。
+- **进阶原理图解与 3D 爆炸解剖**：新增 [src/ui/proIllustrations.js](src/ui/proIllustrations.js)（24 张动态工程简图 + 8 个双区结构简图/曲线实验）与 [src/studio/partMeta.js](src/studio/partMeta.js)（中文零件名 + 分层爆炸系数）；修复 `studioDrawer.js` 世界→父级局部坐标外爆、新增引导线及点击零件高亮聚焦放大（缩放 `1.4m–26m`）。
+- **手机端快捷平移与操作条**：触控沙盘态默认单指平移图面、双指缩放与扭转；新增 `#hud-mob-quick` 快捷条（平移/旋转切换、放大/缩小、全览、定位主力机）。
+- **P7 验收分列检阅与驾驶舱补齐**：P7 自动驶入广场左右对称两列（`PARADE_SLOTS` 4 左 4 右），竣工播放礼花与中轴检阅演出，弹出可收起结算卡；补齐 `mix`/`dmp` 驾驶舱专属仪表与 AI 指标统计。
+- **验证**：`npm run lint:rules`（0 BoxGeometry / 0 hex leaks）、`npm test`（8 文件 45 用例全过）、`npm run build` 与 `npm run build:single` 双产物同步构建通过。
+
+## v2.3 – v2.6 与 Wave 12 全面迭代（2026-12-03 ～ 2026-12-08）
+- **v2.3 超市耦合工序与多机接力（Wave 8）**：新增 [src/ai/workflow.js](src/ai/workflow.js)，打通 `exc 挖坑 → loa 装车 → dmp 运土 → 废料区 → gar 清运至城市废料中转站` 多机物料接力与 `rol`/`mix`/`crn` 工序联动；开通西门走廊、支持吊车/旋挖钻机跨工位作业，并在城市外环挂载废料中转站（0 BoxGeometry，保留 22 栋建筑）。
+- **v2.4 工地精修与车库待命（Wave 9）**：新增 8 机独立车库待命位 `GARAGE_SLOTS`（区别于 P7 检阅列队）、分阶段碰撞体消除早期空气墙、修复吊车/旋挖钻机航向抖动、挂载 3D 实体物料堆场，并升级自然语音清洗与 8 机独立音色。
+- **v2.5 画面管线、环城路网与可破坏道具（Wave 10）**：渲染管线升级至 WebGL2 MSAA + 法线/深度 Sobel 描边去噪 + 1024×1024 手绘地形贴图；为 8 机配备高饱和专属涂装；新增双大门、东侧物料补给站、四面环城道路与红绿灯车流制动；新增 [src/world/destructibles.js](src/world/destructibles.js) 可破坏设施物理反馈与安全扣分（换阶段自动复位设施并保留累计扣分）。
+- **v2.6 启动封面与《游戏须知》（Wave 11）**：新增 [src/ui/startScreen.js](src/ui/startScreen.js) 与启动海报 [src/assets/start-poster.jpg](src/assets/start-poster.jpg)，启动时自动暂停仿真并呈现封面、儿童/进阶双模式切换与多标签《游戏须知》手册。
+- **Wave 12 混合真实音频与 AI 语音引擎**：新增 [src/core/audioAssets.js](src/core/audioAssets.js)、运行时音频资源 `public/audio/`（引擎循环、双音色鸣笛、环境声、BGM 与 AI 中文语音）及音频生成/处理脚本与文档 [docs/AUDIO_FLOW_PROMPTS.md](docs/AUDIO_FLOW_PROMPTS.md)；支持并发缓存、SPA 404 静默回退至 WebAudio/speechSynthesis、BGM 交叉淡入淡出与语音闪避（Ducking）。
+- **自动化部署与回归验证**：新增 [.github/workflows/deploy-pages.yml](.github/workflows/deploy-pages.yml) 实现推送 `main` 自动测试并部署 GitHub Pages；全量校验 `npm run lint:rules`、`npm test`（13 个测试文件 / 71 项用例全绿）与 `npm run build` 均通过。

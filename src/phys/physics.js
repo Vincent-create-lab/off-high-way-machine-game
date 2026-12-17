@@ -108,6 +108,20 @@ function getStatics() {
   return dyn.length ? base.concat(dyn) : base;
 }
 
+function getStaticsForMachine(id) {
+  const proj = getActiveProject();
+  const propsStats = window.EM?.props?.getStats?.();
+  if (typeof proj?.getMachineStatics === 'function') {
+    const phaseIdx = window.EM?.ai?.getPhase?.()?.idx ?? 0;
+    const base = proj.getMachineStatics(id, propsStats, phaseIdx);
+    const fences = (proj.obstacles || [])
+      .filter((o) => o.kind === 'fence')
+      .map((o) => [o.cx, o.cz, o.hx, o.hz]);
+    return fences.length ? base.concat(fences) : base;
+  }
+  return getStatics();
+}
+
 export function getSiteBound() {
   const proj = getActiveProject();
   return proj?.siteSize?.bound ?? proj?.siteSize?.boundZ ?? P_CFG.SITE_BOUND;
@@ -208,7 +222,6 @@ function applyArmPose(rig, ik) {
 
 function groundRig(rig) {
   const root = rig.root;
-  clampToSite(root.position);
   const yaw = root.rotation.y;
   const cY = Math.cos(yaw);
   const sY = Math.sin(yaw);
@@ -464,14 +477,16 @@ export function physApplyImpact(idA, idB, dv, wx = 0, wy = 1, wz = 0) {
   const tier = eKj < 5 ? 'light' : (eKj <= 40 ? 'medium' : 'heavy');
   const dmg = tier === 'light' ? 0 : (tier === 'medium' ? Math.round(3 + ((eKj - 5) / 35) * 5) : Math.min(35, Math.round(15 + (eKj - 40) * 0.25)));
   const plInvolves = [idA, idB].some((id) => window.EM?.machines?.[id]?.getState?.()?.ctrlMode === 'PLAYER');
-  if (tier === 'medium') pFx.shake = Math.max(pFx.shake, 0.14);
-  else if (tier === 'heavy') pFx.shake = Math.max(pFx.shake, 0.28);
+  if (plInvolves) {
+    if (tier === 'medium') pFx.shake = Math.max(pFx.shake, 0.14);
+    else if (tier === 'heavy') pFx.shake = Math.max(pFx.shake, 0.28);
+  }
   const nSpk = tier === 'light' ? 0 : (tier === 'medium' ? 6 : 10);
   for (let i = 0; i < 6; i++) fxSpawn(wx, wy, wz, (Math.random() - 0.5) * 3, 1.5 + Math.random(), (Math.random() - 0.5) * 3, 1.2, 1.4, 2, tier === 'heavy' ? 'IRON' : 'SKY_WARM');
   for (let i = 0; i < nSpk; i++) fxSpawn(wx, wy + 0.3, wz, (Math.random() - 0.5) * 5, 2 + Math.random() * 2, (Math.random() - 0.5) * 5, 0.6, 0.9, 9.8, tier === 'heavy' ? 'UI_WARN' : 'YELLOW_LT');
   if (plInvolves) for (const id of [idA, idB]) if (id && pHealth[id]) pHealth[id].hp = Math.max(0, pHealth[id].hp - dmg);
   pFx.hits++;
-  window.EM?.core?.emit?.('collision', { tier, eKj, dmg: plInvolves ? dmg : 0, a: idA, b: idB || 'static' });
+  window.EM?.core?.emit?.('collision', { tier, eKj, dmg: plInvolves ? dmg : 0, a: idA, b: idB || 'static', playerInvolved: plInvolves });
   return { tier, eKj, dmg: plInvolves ? dmg : 0 };
 }
 
@@ -494,7 +509,7 @@ export function physObbSat(ax, az, ayaw, ha, bx, bz, byaw, hb) {
   return best;
 }
 
-function physSolvePair(a, ra, ha, b, rb, hb, rbYaw, vel, dt, isStatic) {
+function physSolvePair(a, ra, ha, b, rb, hb, rbYaw, vel, dt, isStatic, iter = 0) {
   const hit = physObbSat(ra.position.x, ra.position.z, ra.rotation.y, ha, rb.x, rb.z, rbYaw, hb);
   if (!hit) return;
   pFx.seps++;
@@ -504,7 +519,7 @@ function physSolvePair(a, ra, ha, b, rb, hb, rbYaw, vel, dt, isStatic) {
   const iA = 1 / (immA ? 1e6 : ha.m);
   const iB = isStatic ? 0 : 1 / (immB ? 1e6 : hb.m);
   const tot = iA + iB;
-  const push = hit.pen + 0.025;
+  const push = hit.pen + 0.015;
   ra.position.x += hit.nx * push * (iA / tot);
   ra.position.z += hit.nz * push * (iA / tot);
   if (isStatic) {
@@ -513,32 +528,37 @@ function physSolvePair(a, ra, ha, b, rb, hb, rbYaw, vel, dt, isStatic) {
     rb.x -= hit.nx * push * (iB / tot);
     rb.z -= hit.nz * push * (iB / tot);
   }
+  if (iter !== 0 || hit.pen < 0.04) return;
   const va = vel[a] || [0, 0];
   const vb = isStatic ? [0, 0] : (vel[b] || [0, 0]);
   const vn = (va[0] - vb[0]) * hit.nx + (va[1] - vb[1]) * hit.nz;
-  if (vn < 0.05) {
-    const j = -(1 + 0.35) * Math.min(vn, -0.45) / tot;
+  if (vn < -0.05) {
+    const j = -(1 + 0.25) * Math.min(vn, -0.3) / tot;
     const ba = pBody[a];
     if (!immA) {
       ba.vx += hit.nx * j * iA;
       ba.vz += hit.nz * j * iA;
-      ba.vyaw += (hit.nx * Math.sin(ra.rotation.y) - hit.nz * Math.cos(ra.rotation.y)) * 0.5;
+      ba.vyaw = clampP(ba.vyaw + (hit.nx * Math.sin(ra.rotation.y) - hit.nz * Math.cos(ra.rotation.y)) * 0.12, -0.6, 0.6);
     }
-    ba.jx += hit.nz * 0.08;
-    ba.jz -= hit.nx * 0.08;
+    ba.jx += hit.nz * 0.03;
+    ba.jz -= hit.nx * 0.03;
     if (!isStatic) {
       const bb = pBody[b];
       if (!immB) {
         bb.vx -= hit.nx * j * iB;
         bb.vz -= hit.nz * j * iB;
-        bb.vyaw -= (hit.nx * Math.sin(rbYaw) - hit.nz * Math.cos(rbYaw)) * 0.5;
+        bb.vyaw = clampP(bb.vyaw - (hit.nx * Math.sin(rbYaw) - hit.nz * Math.cos(rbYaw)) * 0.12, -0.6, 0.6);
       }
-      bb.jx -= hit.nz * 0.08;
-      bb.jz += hit.nx * 0.08;
+      bb.jx -= hit.nz * 0.03;
+      bb.jz += hit.nx * 0.03;
     }
-    const ck = isStatic ? a : `${a}_${b}`;
-    if (hit.pen > 0.02 && Math.abs(vn) > 0.45 && (pFx.cool[ck] || 0) <= 0) {
-      pFx.cool[ck] = 1.0;
+    const ck = isStatic ? a : (a < b ? `${a}_${b}` : `${b}_${a}`);
+    const plInvolves = [a, isStatic ? null : b].some((id) => id && window.EM?.machines?.[id]?.getState?.()?.ctrlMode === 'PLAYER');
+    const shouldEmit = plInvolves
+      ? (hit.pen > 0.06 && Math.abs(vn) > 0.85)
+      : (hit.pen > 0.14 && Math.abs(vn) > 1.5);
+    if (shouldEmit && (pFx.cool[ck] || 0) <= 0) {
+      pFx.cool[ck] = 4.0;
       physApplyImpact(a, isStatic ? null : b, Math.min(4.5, Math.abs(vn)), (ra.position.x + rb.x) * 0.5, ra.position.y + 0.8, (ra.position.z + rb.z) * 0.5);
     }
   }
@@ -550,6 +570,7 @@ function physResolveCollisions(dt) {
   const vel = {};
   const roots = {};
   const dtV = Math.max(0.012, dt);
+  const proj = getActiveProject();
   const statics = getStatics();
   const { boundX, boundZ } = getSiteBounds();
   pFx.maxPen = 0;
@@ -585,27 +606,67 @@ function physResolveCollisions(dt) {
       for (let j = i + 1; j < ids.length; j++) {
         const a = ids[i], b = ids[j];
         if (roots[a] && roots[b]) {
-          physSolvePair(a, roots[a], P_CFG.HULLS[a], b, roots[b].position, P_CFG.HULLS[b], roots[b].rotation.y, vel, dt, false);
+          physSolvePair(a, roots[a], P_CFG.HULLS[a], b, roots[b].position, P_CFG.HULLS[b], roots[b].rotation.y, vel, dt, false, it);
         }
       }
     }
     for (const id of ids) {
       if (!roots[id]) continue;
-      for (const [sx, sz, hx, hz] of statics) {
-        physSolvePair(id, roots[id], P_CFG.HULLS[id], 'static', { x: sx, z: sz }, { hx, hz, m: 1e9 }, 0, vel, dt, true);
+      const mStatics = typeof proj?.getMachineStatics === 'function' ? getStaticsForMachine(id) : statics;
+      for (const [sx, sz, hx, hz] of mStatics) {
+        physSolvePair(id, roots[id], P_CFG.HULLS[id], 'static', { x: sx, z: sz }, { hx, hz, m: 1e9 }, 0, vel, dt, true, it);
       }
       const p = roots[id].position;
-      if (Math.abs(p.x) > boundX || Math.abs(p.z) > boundZ) {
-        const nx = Math.abs(p.x) > boundX ? -Math.sign(p.x) : 0;
-        const nz = Math.abs(p.z) > boundZ ? -Math.sign(p.z) : 0;
-        p.x = clampP(p.x, -boundX, boundX);
-        p.z = clampP(p.z, -boundZ, boundZ);
-        pBody[id].vx *= -0.3;
-        pBody[id].vz *= -0.3;
-        window.EM?.machines?.[id]?.onWallHit?.(nx, nz, 0.05);
+      const isPlayerCtrl = window.EM?.machines?.[id]?.getState?.()?.ctrlMode === 'PLAYER';
+      const roadLegal = proj?.ROAD_LEGAL_MACHINES
+        ? proj.ROAD_LEGAL_MACHINES.has(id)
+        : (id === 'gar' || id === 'dmp' || id === 'mix' || id === 'crn');
+      const nearWestGate = p.x < -34.0 && p.z >= 3.8 && p.z <= 10.2;
+      const nearEastGate = p.x > 34.0 && p.z >= 1.0 && p.z <= 8.0;
+      const offSite = !!proj?.isInOffSiteRoadNetwork?.(p.x, p.z) || !!proj?.isInWestGateCorridor?.(p.x, p.z);
+
+      if (roadLegal && (nearWestGate || nearEastGate || offSite)) {
+        if (typeof proj?.clampToOffSiteCorridor === 'function') {
+          const prevX = p.x;
+          const prevZ = p.z;
+          proj.clampToOffSiteCorridor(p);
+          if (Math.abs(p.x - prevX) > 0.01) pBody[id].vx *= -0.3;
+          if (Math.abs(p.z - prevZ) > 0.01) pBody[id].vz *= -0.3;
+        } else {
+          const minX = -60.5;
+          const maxX = 60.5;
+          const zLo = Math.abs(p.x) > 39.2 ? -47.6 : (p.x < -35.8 ? 4.4 : (p.x > 35.8 ? 1.5 : -boundZ));
+          const zHi = Math.abs(p.x) > 39.2 ? 47.6 : (p.x < -35.8 ? 9.6 : (p.x > 35.8 ? 7.5 : boundZ));
+          if (p.x < minX || p.x > maxX || p.z < zLo || p.z > zHi) {
+            p.x = clampP(p.x, minX, maxX);
+            p.z = clampP(p.z, zLo, zHi);
+            pBody[id].vx *= -0.3;
+            pBody[id].vz *= -0.3;
+          }
+        }
+      } else {
+        const tryingGateExit = !roadLegal && isPlayerCtrl && (
+          (p.x < -boundX - 0.01 && p.z >= 3.8 && p.z <= 10.2) ||
+          (p.x > boundX + 0.01 && p.z >= 1.0 && p.z <= 8.0)
+        );
+        if (tryingGateExit && (pFx.cool[`viol:${id}`] || 0) <= 0) {
+          pFx.cool[`viol:${id}`] = 4.0;
+          window.EM?.core?.emit?.('violation', { id, kind: 'offsite_restricted', toasted: true });
+          window.EM?.toast?.('⚠ 履带/场内重机禁止驶出工地进入市政道路（-8分）', 3200);
+        }
+        if (Math.abs(p.x) > boundX || Math.abs(p.z) > boundZ) {
+          const nx = Math.abs(p.x) > boundX ? -Math.sign(p.x) : 0;
+          const nz = Math.abs(p.z) > boundZ ? -Math.sign(p.z) : 0;
+          p.x = clampP(p.x, -boundX, boundX);
+          p.z = clampP(p.z, -boundZ, boundZ);
+          pBody[id].vx *= -0.3;
+          pBody[id].vz *= -0.3;
+          window.EM?.machines?.[id]?.onWallHit?.(nx, nz, 0.05);
+        }
       }
     }
   }
+  window.EM?.destructibles?.step?.(dt);
   for (const id of ids) {
     if (!roots[id]) continue;
     if (id === 'exc') {
@@ -613,6 +674,14 @@ function physResolveCollisions(dt) {
       if (excRig) groundRig(excRig);
     } else {
       groundMultiPoint(id, roots[id], dt);
+    }
+    window.EM?.city?.checkMachineCollision?.(id, roots[id], P_CFG.HULLS[id], vel[id]);
+    const roadLegal = proj?.ROAD_LEGAL_MACHINES
+      ? proj.ROAD_LEGAL_MACHINES.has(id)
+      : (id === 'gar' || id === 'dmp' || id === 'mix' || id === 'crn');
+    const isPlayerCtrl = window.EM?.machines?.[id]?.getState?.()?.ctrlMode === 'PLAYER';
+    if (roadLegal && isPlayerCtrl && pFx.prev[id]) {
+      window.EM?.city?.checkRedLightViolation?.(id, pFx.prev[id], [roots[id].position.x, roots[id].position.z]);
     }
     pFx.prev[id] = [roots[id].position.x, roots[id].position.z];
   }

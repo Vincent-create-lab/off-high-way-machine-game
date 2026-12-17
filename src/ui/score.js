@@ -10,7 +10,7 @@ const SC_ACH_DEFS = [
 ];
 const sc = {
   work: 0, elapsed: 0, done: false, gameDone: false, hooked: false, challengeOn: false, best: null,
-  cards: new Set(), hits: { light: 0, medium: 0, heavy: 0 }, violations: 0, quality: 88,
+  cards: new Set(), hits: { light: 0, medium: 0, heavy: 0 }, violations: 0, propPenalty: 0, propHits: 0, quality: 88,
   ach: new Set(), leadOps: 0, labsTried: new Set(), achLoaded: false
 };
 function loadAch() {
@@ -97,11 +97,12 @@ function score() {
 function getGrade() {
   const refS = (phaseCfg().targetMin || 6) * 60;
   const eff = Math.max(0, Math.min(100, Math.round((100 * refS) / Math.max(1, sc.elapsed || refS))));
-  const safety = Math.max(0, 100 - sc.hits.light * 2 - sc.hits.medium * 8 - sc.hits.heavy * 25 - sc.violations * 10);
+  const baseSafety = Math.max(0, 100 - sc.hits.light * 2 - sc.hits.medium * 6 - sc.hits.heavy * 18 - sc.violations * 8);
+  const safety = Math.max(0, baseSafety - sc.propPenalty);
   const total = +(sc.quality * 0.4 + eff * 0.4 + safety * 0.2).toFixed(1);
   const stars = total >= 85 ? 3 : (total >= 70 ? 2 : (total >= 50 ? 1 : 0));
   const progressK = +Math.min(1.5, Math.max(1.0, 0.5 + sc.quality / 100)).toFixed(2);
-  const g = { quality: sc.quality, efficiency: eff, safety, total, stars, progressK, hits: Object.assign({}, sc.hits), violations: sc.violations };
+  const g = { quality: sc.quality, efficiency: eff, safety, total, stars, progressK, hits: Object.assign({}, sc.hits), violations: sc.violations, propPenalty: sc.propPenalty, propHits: sc.propHits };
   const hm = typeof document !== 'undefined' && document.getElementById('hud-mach');
   if (hm) hm.dataset.scoreGrade = JSON.stringify(g);
   return g;
@@ -111,20 +112,25 @@ function getFinalGrade() {
   const timeMin = +(sc.elapsed / 60).toFixed(2);
   const overtime = sc.challengeOn ? Math.max(0, sc.elapsed / 60 - refMin) : 0;
   const efficiency = +Math.max(0.2, Math.min(overtime > 0 ? 0.6 : 1.2, refMin / Math.max(0.01, sc.elapsed / 60))).toFixed(3);
+  const penaltyPts = (sc.hits.light || 0) * 0.02 + (sc.hits.medium || 0) * 0.06 + (sc.hits.heavy || 0) * 0.16;
   const hits = (sc.hits.light || 0) + (sc.hits.medium || 0) + (sc.hits.heavy || 0);
-  const safety = +Math.max(0, Math.min(1, 1 - hits * 0.02 - sc.violations * 0.05)).toFixed(3);
+  const safety = +Math.max(0, Math.min(1, 1 - penaltyPts - sc.violations * 0.05 - sc.propPenalty * 0.01)).toFixed(3);
   const cardsTotal = (window.EM.core?.state?.data?.cards || []).length || 24;
   const knowledge = +Math.max(0, Math.min(1, sc.cards.size / cardsTotal)).toFixed(3);
   const penalty = overtime > 0 ? +(Math.min(20, overtime * 2)).toFixed(1) : 0;
   const total = +Math.max(0, 100 * (0.5 * efficiency + 0.3 * safety + 0.2 * knowledge) - penalty).toFixed(1);
   const stars = total >= 92 ? 5 : (total >= 80 ? 4 : (total >= 68 ? 3 : (total >= 52 ? 2 : 1)));
-  return { stars, total, efficiency, safety, knowledge, timeMin, refMin, hits, violations: sc.violations, cards: sc.cards.size, challenge: sc.challengeOn, overtime: +overtime.toFixed(2), penalty };
+  return { stars, total, efficiency, safety, knowledge, timeMin, refMin, hits, violations: sc.violations, propPenalty: sc.propPenalty, propHits: sc.propHits, cards: sc.cards.size, challenge: sc.challengeOn, overtime: +overtime.toFixed(2), penalty };
 }
 function resetAll() {
   sc.work = 0; sc.elapsed = 0; sc.done = false; sc.gameDone = false;
-  sc.hits = { light: 0, medium: 0, heavy: 0 }; sc.violations = 0; sc.quality = 88;
+  sc.hits = { light: 0, medium: 0, heavy: 0 }; sc.violations = 0; sc.propPenalty = 0; sc.propHits = 0; sc.quality = 88;
   window.EM.ai?.setPhase?.(0);
+  window.EM.ai?.snapStandbyToGarage?.();
   window.EM.props?.setPhaseOverride?.(null);
+  window.EM.destructibles?.restoreAll?.({ silent: true });
+  window.EM.workflow?.reset?.();
+  window.EM.world?.resetTerrain?.();
   setElapsed(0);
   window.EM.ui?.hideResult?.();
   window.EM.ui?.syncUi?.(true);
@@ -132,6 +138,12 @@ function resetAll() {
 }
 function recordCollision(tier) { if (sc.hits[tier] !== undefined) sc.hits[tier]++; return getGrade(); }
 function recordViolation() { sc.violations++; return getGrade(); }
+export function recordPropDamage(pts = 2, labelZh = '场地设施', kind = 'prop') {
+  const delta = Math.max(0, Number(pts) || 0);
+  sc.propHits++;
+  sc.propPenalty += delta;
+  return { ...getGrade(), lastLabelZh: labelZh, lastKind: kind };
+}
 function setQuality(q) { sc.quality = Math.max(0, Math.min(100, Number(q) || 0)); return getGrade(); }
 function checkPhaseDone() {
   if (sc.gameDone) return;
@@ -203,7 +215,7 @@ function markCard(idx) {
 }
 function checkGameAch() {
   const hits = (sc.hits.light || 0) + (sc.hits.medium || 0) + (sc.hits.heavy || 0);
-  if (hits === 0 && sc.violations === 0) unlockAchievement('zero_hit');
+  if (hits === 0 && sc.violations === 0 && sc.propHits === 0) unlockAchievement('zero_hit');
   if (sc.challengeOn && (sc.elapsed / 60) <= 25) unlockAchievement('speed_run');
 }
 function onPlayerProcess(ev) {
@@ -291,6 +303,7 @@ export const scoreApi = {
   phaseCfg,
   recordCollision,
   recordViolation,
+  recordPropDamage,
   setQuality,
   getGrade,
   getFinalGrade,

@@ -12,9 +12,14 @@ import {
 } from '../../geo/builder.js';
 
 const DMP_CFG = {
-  SPAWN: [-13.5, 0, 22.0],
-  YARD_WP: [-13.5, 22.8],
-  DUMP_WPS: [[-6.5, 11.5], [14.0, 17.5], [10.0, 25.0]],
+  SPAWN: [-14.5, 0, 13.5],
+  YARD_WP: [-14.5, 13.5],
+  WASTE_WP: [-25.5, 15.5],
+  SAND_WP: [-10.5, 22.8],
+  CITY_DEPOT: [53.5, 1.5],
+  EXIT_CHAIN: [[34.5, 4.5], [41.5, 4.5], [53.5, 1.5]],
+  RETURN_CHAIN: [[41.5, 4.5], [34.5, 4.5]],
+  DUMP_WPS: [[3.0, 4.2], [11.5, 4.5], [-4.5, 4.5]],
   CAP_M3: 18.0,
   MAX_V: 5.4,
   ACCEL: 2.4,
@@ -22,7 +27,15 @@ const DMP_CFG = {
   MAX_STEER: 0.46,
   WHEEL_R: 0.52,
   WB: 4.5,
-  STAGE_ZH: { LOAD_SAND: '料场装沙', HAUL_SAND: '重载运沙', TIP_DUMP: '举斗卸沙', RETURN_YARD: '空车返场' }
+  STAGE_ZH: {
+    LOAD_SAND: '装车待料',
+    HAUL_SAND: '重载运输',
+    TIP_DUMP: '举斗卸料',
+    RETURN_YARD: '空车返场',
+    CITY_EXIT: '出东门补料',
+    CITY_LOAD: '城东补给装料',
+    CITY_RETURN: '重载返场'
+  }
 };
 
 function makeDmpDecalMat(THREE, P) {
@@ -322,6 +335,10 @@ export function buildDmpModule() {
     dumpedTotal: 0,
     tipRisk: 0,
     dumpPulseT: 0,
+    aiPath: null,
+    aiWpIdx: 0,
+    chainIdx: 0,
+    haulKind: 'waste',
     keys: {}
   };
 
@@ -368,8 +385,10 @@ export function buildDmpModule() {
     if (dist <= arrR) return true;
     const err = normAngle(Math.atan2(-dx, -dz) - r.rotation.y);
     const fwd = Math.abs(err) <= 1.8;
-    const thr = fwd ? Math.min(0.85, Math.max(0.35, dist * 0.14)) : -0.45;
-    const str = Math.max(-1, Math.min(1, (fwd ? err : -normAngle(err + Math.PI)) * 1.4));
+    let thr = fwd ? Math.min(0.85, Math.max(0.35, dist * 0.14)) : -0.45;
+    let str = Math.max(-1, Math.min(1, (fwd ? err : -normAngle(err + Math.PI)) * 1.4));
+    const safe = window.EM?.ai?.steerSafe?.('dmp', tx, tz, thr, str);
+    if (safe) { thr = safe.thr; str = safe.str; }
     stepDrive(dt, thr, str);
     return false;
   }
@@ -402,32 +421,100 @@ export function buildDmpModule() {
     return dmpSt.stage === 'TIP_DUMP';
   }
 
+  function drivePath(dt, tx, tz, arrR = 2.0, pathOpts = null) {
+    const r = dmpSt.rig.root;
+    const dist = Math.hypot(tx - r.position.x, tz - r.position.z);
+    if (dist <= arrR) {
+      dmpSt.aiPath = null;
+      return true;
+    }
+    if (dist > 9.5 && window.EM?.ai?.findPath) {
+      if (!dmpSt.aiPath || Math.hypot(dmpSt.aiPath[dmpSt.aiPath.length - 1].x - tx, dmpSt.aiPath[dmpSt.aiPath.length - 1].z - tz) > 2.5) {
+        dmpSt.aiPath = window.EM.ai.findPath(r.position.x, r.position.z, tx, tz, pathOpts);
+        dmpSt.aiWpIdx = dmpSt.aiPath.length > 1 ? 1 : 0;
+      }
+      const wp = dmpSt.aiPath[Math.min(dmpSt.aiWpIdx, dmpSt.aiPath.length - 1)];
+      if (wp && Math.hypot(wp.x - r.position.x, wp.z - r.position.z) <= 2.4 && dmpSt.aiWpIdx < dmpSt.aiPath.length - 1) {
+        dmpSt.aiWpIdx++;
+      }
+      const cur = dmpSt.aiPath[Math.min(dmpSt.aiWpIdx, dmpSt.aiPath.length - 1)];
+      if (cur) {
+        driveTo(dt, cur.x, cur.z, 1.4);
+        return false;
+      }
+    }
+    dmpSt.aiPath = null;
+    return driveTo(dt, tx, tz, arrR);
+  }
+
+  function receiveLoad(vol) {
+    const add = Math.max(0, Math.min(Number(vol) || 0, DMP_CFG.CAP_M3 - dmpSt.loadM3));
+    if (add <= 0) return 0;
+    dmpSt.loadM3 = +(dmpSt.loadM3 + add).toFixed(2);
+    const r = dmpSt.rig?.root;
+    if (r) {
+      const gy = window.EM?.phys?.groundY?.(r.position.x, r.position.z) ?? 0;
+      window.EM?.phys?.spawnFX?.(r.position.x, gy + 2.1, r.position.z, (Math.random() - 0.5) * 0.8, 0.9, (Math.random() - 0.5) * 0.8, 0.9, 1.1, 9.8, 'DIRT_DRY');
+    }
+    return add;
+  }
+
   function stepDmpAI(dt) {
     dmpSt.stageT += dt;
+    const r = dmpSt.rig.root;
+    const phaseIdx = window.EM?.ai?.getPhase?.()?.idx || 0;
+    const isWasteMode = phaseIdx <= 2;
     const intent = window.EM?.ai?.getIntent?.('dmp');
     if (intent) {
+      window.EM?.workflow?.registerDumpTruckAtBay?.(false);
       dmpSt.bedAngle = Math.max(0, dmpSt.bedAngle - 0.7 * dt);
       if (driveTo(dt, intent.tx, intent.tz, intent.arrivalR || 1.6)) {
         stepDrive(dt, 0, 0);
+        if ((intent.mode === 'parade' || intent.mode === 'garage') && Number.isFinite(intent.yaw)) {
+          const dy = normAngle(intent.yaw - r.rotation.y);
+          r.rotation.y += Math.sign(dy) * Math.min(Math.abs(dy), 1.8 * dt);
+          if (intent.mode === 'garage') dmpSt.stage = 'GARAGE_STANDBY';
+        }
         window.EM?.ai?.notifyArrived?.('dmp');
       }
       return;
     }
+    if (dmpSt.stage === 'GARAGE_STANDBY') {
+      dmpSt.stage = 'LOAD_SAND';
+      dmpSt.stageT = 0;
+    }
     if (dmpSt.stage === 'LOAD_SAND') {
       dmpSt.bedAngle = Math.max(0, dmpSt.bedAngle - 0.7 * dt);
-      if (driveTo(dt, DMP_CFG.YARD_WP[0], DMP_CFG.YARD_WP[1], 2.2)) {
+      dmpSt.haulKind = isWasteMode ? 'waste' : 'sand';
+      const loadWp = isWasteMode ? DMP_CFG.YARD_WP : DMP_CFG.SAND_WP;
+      if (drivePath(dt, loadWp[0], loadWp[1], 2.4)) {
         stepDrive(dt, 0, 0);
-        dmpSt.loadM3 = Math.min(DMP_CFG.CAP_M3, dmpSt.loadM3 + 6.0 * dt);
-        if (dmpSt.loadM3 >= DMP_CFG.CAP_M3 - 0.1) {
+        if (isWasteMode) {
+          window.EM?.workflow?.registerDumpTruckAtBay?.(true, r.position.x, r.position.z);
+          const buf = window.EM?.workflow?.claimDumpBuffer?.(6.0 * dt) || 0;
+          const trickle = dmpSt.stageT > 3.0 ? 2.2 * dt : 0.4 * dt;
+          dmpSt.loadM3 = Math.min(DMP_CFG.CAP_M3, dmpSt.loadM3 + buf + trickle);
+        } else {
+          window.EM?.workflow?.registerDumpTruckAtBay?.(false);
+          dmpSt.loadM3 = Math.min(DMP_CFG.CAP_M3, dmpSt.loadM3 + 5.8 * dt);
+        }
+        if (dmpSt.loadM3 >= 14.0 || dmpSt.stageT >= 8.0) {
+          window.EM?.workflow?.registerDumpTruckAtBay?.(false);
+          dmpSt.loadM3 = Math.max(dmpSt.loadM3, 12.0);
+          dmpSt.aiPath = null;
           dmpSt.stage = 'HAUL_SAND';
           dmpSt.stageT = 0;
         }
       }
     } else if (dmpSt.stage === 'HAUL_SAND') {
+      window.EM?.workflow?.registerDumpTruckAtBay?.(false);
       dmpSt.bedAngle = Math.max(0, dmpSt.bedAngle - 0.7 * dt);
-      const wp = DMP_CFG.DUMP_WPS[dmpSt.dumpIdx % DMP_CFG.DUMP_WPS.length];
-      if (driveTo(dt, wp[0], wp[1], 2.2)) {
+      const wp = dmpSt.haulKind === 'waste'
+        ? DMP_CFG.WASTE_WP
+        : DMP_CFG.DUMP_WPS[dmpSt.dumpIdx % DMP_CFG.DUMP_WPS.length];
+      if (drivePath(dt, wp[0], wp[1], 2.4)) {
         stepDrive(dt, 0, 0);
+        dmpSt.aiPath = null;
         dmpSt.stage = 'TIP_DUMP';
         dmpSt.stageT = 0;
       }
@@ -441,13 +528,60 @@ export function buildDmpModule() {
         depositSand(dt, give);
       }
       if (dmpSt.loadM3 <= 0.1 || dmpSt.stageT >= 4.2) {
+        const rx = r.position.x + Math.sin(r.rotation.y) * 3.6;
+        const rz = r.position.z + Math.cos(r.rotation.y) * 3.6;
+        if (dmpSt.haulKind === 'waste') {
+          window.EM?.workflow?.addWaste?.(4.5, 'dmp', rx, rz);
+        } else {
+          window.EM?.workflow?.deliverSand?.(4.5, rx, rz);
+        }
         dmpSt.dumpIdx++;
-        dmpSt.stage = 'RETURN_YARD';
+        dmpSt.aiPath = null;
+        if (!isWasteMode && phaseIdx >= 3 && phaseIdx <= 6 && dmpSt.dumpIdx % 2 === 1) {
+          dmpSt.chainIdx = 0;
+          dmpSt.stage = 'CITY_EXIT';
+        } else {
+          dmpSt.stage = 'RETURN_YARD';
+        }
         dmpSt.stageT = 0;
+      }
+    } else if (dmpSt.stage === 'CITY_EXIT') {
+      dmpSt.bedAngle = Math.max(0, dmpSt.bedAngle - 0.7 * dt);
+      const wp = DMP_CFG.EXIT_CHAIN[Math.min(dmpSt.chainIdx, DMP_CFG.EXIT_CHAIN.length - 1)];
+      const opts = dmpSt.chainIdx === 0 ? { allowEastGate: true, machineId: 'dmp' } : null;
+      if (drivePath(dt, wp[0], wp[1], 2.4, opts) || dmpSt.stageT > 10) {
+        dmpSt.stageT = 0;
+        dmpSt.aiPath = null;
+        if (dmpSt.chainIdx < DMP_CFG.EXIT_CHAIN.length - 1) dmpSt.chainIdx++;
+        else dmpSt.stage = 'CITY_LOAD';
+      }
+    } else if (dmpSt.stage === 'CITY_LOAD') {
+      stepDrive(dt, 0, 0);
+      dmpSt.bedAngle = Math.max(0, dmpSt.bedAngle - 0.7 * dt);
+      dmpSt.haulKind = 'sand';
+      dmpSt.loadM3 = Math.min(DMP_CFG.CAP_M3, dmpSt.loadM3 + 8.0 * dt);
+      if (dmpSt.stageT >= 1.8) {
+        dmpSt.loadM3 = DMP_CFG.CAP_M3;
+        window.EM?.workflow?.recordCitySupply?.('sand', 8.0);
+        dmpSt.chainIdx = 0;
+        dmpSt.aiPath = null;
+        dmpSt.stage = 'CITY_RETURN';
+        dmpSt.stageT = 0;
+      }
+    } else if (dmpSt.stage === 'CITY_RETURN') {
+      dmpSt.bedAngle = Math.max(0, dmpSt.bedAngle - 0.7 * dt);
+      const wp = DMP_CFG.RETURN_CHAIN[Math.min(dmpSt.chainIdx, DMP_CFG.RETURN_CHAIN.length - 1)];
+      if (drivePath(dt, wp[0], wp[1], 2.4, { allowEastGate: true, machineId: 'dmp' }) || dmpSt.stageT > 9) {
+        dmpSt.stageT = 0;
+        dmpSt.aiPath = null;
+        if (dmpSt.chainIdx < DMP_CFG.RETURN_CHAIN.length - 1) dmpSt.chainIdx++;
+        else dmpSt.stage = 'HAUL_SAND';
       }
     } else {
       dmpSt.bedAngle = Math.max(0, dmpSt.bedAngle - 0.7 * dt);
-      if (driveTo(dt, DMP_CFG.SPAWN[0], DMP_CFG.SPAWN[2], 2.2)) {
+      const retWp = isWasteMode ? DMP_CFG.YARD_WP : DMP_CFG.SAND_WP;
+      if (drivePath(dt, retWp[0], retWp[1], 2.4)) {
+        dmpSt.aiPath = null;
         dmpSt.stage = 'LOAD_SAND';
         dmpSt.stageT = 0;
       }
@@ -459,6 +593,18 @@ export function buildDmpModule() {
     const liftDir = (keys.KeyR ? 1 : 0) - (keys.KeyF ? 1 : 0);
     if (liftDir !== 0) {
       dmpSt.bedAngle = Math.max(0, Math.min(0.82, dmpSt.bedAngle + liftDir * 0.65 * dt));
+    }
+    const r = dmpSt.rig.root;
+    const atCitySupply = Math.hypot(r.position.x - DMP_CFG.CITY_DEPOT[0], r.position.z - DMP_CFG.CITY_DEPOT[1]) < 7.5;
+    if (keys.Space && atCitySupply) {
+      dmpSt.haulKind = 'sand';
+      dmpSt.loadM3 = DMP_CFG.CAP_M3;
+      window.EM?.workflow?.recordCitySupply?.('sand', 8.0);
+      window.EM?.audio?.playSfx?.('dump');
+      window.EM?.core?.emit?.('player:process', { kind: 'dmp-city', machine: 'dmp', work: 24 });
+      window.EM?.toast?.('✅ 已在城市建材补给站装满砂石骨料！', 2400);
+      keys.Space = false;
+      return;
     }
     if (keys.Space) {
       if (dmpSt.bedAngle < 0.45) dmpSt.bedAngle = Math.min(0.72, dmpSt.bedAngle + 0.9 * dt);
@@ -521,6 +667,7 @@ export function buildDmpModule() {
     const loadRatio = dmpSt.loadM3 / DMP_CFG.CAP_M3;
     rig.load.visible = loadRatio > 0.04;
     rig.load.scale.set(1, Math.max(0.15, loadRatio), 1);
+    rig.load.material?.color?.set?.(dmpSt.haulKind === 'waste' ? PALETTE.DIRT_WET : PALETTE.YELLOW_LT);
     groundDmp(rig);
 
     const hm = typeof document !== 'undefined' && document.getElementById('hud-mach');
@@ -572,6 +719,8 @@ export function buildDmpModule() {
     },
     getSpeed: () => dmpSt.v,
     setSpeed(v) { dmpSt.v = Number(v) || 0; },
+    receiveLoad,
+    isOnShuttle: () => (window.EM?.ai?.getPhase?.()?.idx || 0) < 7,
     getGeoStats: getDmpGeoStats,
     getState() {
       return {

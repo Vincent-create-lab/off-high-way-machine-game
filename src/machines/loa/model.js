@@ -19,9 +19,9 @@ const LOA_CFG = {
   MAX_STEER: 0.62,
   WHEEL_R: 0.74,
   WB: 3.1,
-  DUMP_POS: [-16.5, 16.5],
-  SPAWN: [-12.0, 0, 15.0],
-  YAW0: -1.2,
+  DUMP_POS: [-14.5, 13.5],
+  SPAWN: [-13.5, 0, 6.5],
+  YAW0: 0,
   CTRL_KEYS: ['KeyW', 'KeyS', 'KeyA', 'KeyD', 'KeyR', 'KeyF', 'KeyT', 'KeyG', 'Space'],
   STAGE_ZH: { SEEK_PILE: '寻堆', APPROACH: '趋近', SCOOP: '铲装', HAUL: '转运', DUMP: '卸料', BACKOUT: '退车' }
 };
@@ -336,11 +336,12 @@ function buildLoaFront(THREE, root, mats, dMat, wheels) {
   for (const tx of [-1.08, -0.72, -0.36, 0, 0.36, 0.72, 1.08]) bucketIron.push(tooth.clone().translate(tx, 0, 0));
   bp.add(makeMesh(THREE, 'LOA_BUCKET_SIDES', mergeGeos(THREE, bucketIron), mats.iron));
 
+  const loadMat = mats.dirt.clone ? mats.dirt.clone() : new THREE.MeshToonMaterial({ color: PALETTE.DIRT_WET, gradientMap: mats.body.gradientMap });
   const load = makeMesh(
     THREE,
     'LOA_LOAD',
     extrudeBevel(THREE, [[-0.58, -0.32], [0.42, -0.32], [0.48, 0.16], [0.05, 0.38], [-0.46, 0.08]], 2.24, 0.04, 'x'),
-    mats.dirt
+    loadMat
   );
   load.visible = false;
   bp.add(load);
@@ -381,7 +382,10 @@ export function buildLoaModule() {
     loads: 0,
     spills: 0,
     rollDeg: 0,
-    target: [-11.0, 14.5],
+    target: [-13.0, 2.5],
+    dropTarget: [-14.5, 13.5],
+    aiPath: null,
+    aiWpIdx: 0,
     keys: {}
   };
 
@@ -418,21 +422,46 @@ export function buildLoaModule() {
   }
 
   function scanBestPile() {
-    const w = window.EM.world;
-    const ex = window.EM.machines.exc?.getRig?.()?.root?.position;
-    let best = [-11.0, 14.5];
-    let bestH = 0.2;
-    for (let x = -17; x <= -6; x += 2.0) {
-      for (let z = 10.5; z <= 19.0; z += 2.0) {
-        if (ex && Math.hypot(x - ex.x, z - ex.z) < 6.5) continue;
-        const h = w?.sampleHeight ? w.sampleHeight(x, z) : 0;
-        if (h > bestH) {
-          bestH = h;
-          best = [x, z];
-        }
-      }
+    const phaseIdx = window.EM?.ai?.getPhase?.()?.idx || 0;
+    const wf = window.EM?.workflow?.getState?.();
+    if (phaseIdx <= 2) {
+      return wf?.spoilPoint ? wf.spoilPoint.slice() : [-13.0, 2.5];
     }
-    return best;
+    if (phaseIdx === 4) return [-20.5, -13.0];
+    return [-10.5, 23.0];
+  }
+
+  function pickDropTarget() {
+    const phaseIdx = window.EM?.ai?.getPhase?.()?.idx || 0;
+    const wf = window.EM?.workflow?.getState?.();
+    if (phaseIdx <= 2) {
+      if (wf?.dmpAtBay && Array.isArray(wf.dmpPos)) {
+        return [wf.dmpPos[0] + 2.6, wf.dmpPos[1]];
+      }
+      return [-14.5, 13.5];
+    }
+    if (phaseIdx === 4) return [-19.0, -5.5];
+    return [3.0, 4.2];
+  }
+
+  function followLoaWaypoint(tx, tz) {
+    const r = loaSt.rig.root;
+    const dist = Math.hypot(tx - r.position.x, tz - r.position.z);
+    if (dist > 10 && window.EM?.ai?.findPath) {
+      if (!loaSt.aiPath || Math.hypot(loaSt.aiPath[loaSt.aiPath.length - 1].x - tx, loaSt.aiPath[loaSt.aiPath.length - 1].z - tz) > 2.5) {
+        loaSt.aiPath = window.EM.ai.findPath(r.position.x, r.position.z, tx, tz);
+        loaSt.aiWpIdx = loaSt.aiPath.length > 1 ? 1 : 0;
+      }
+      const wp = loaSt.aiPath[Math.min(loaSt.aiWpIdx, loaSt.aiPath.length - 1)];
+      if (wp && Math.hypot(wp.x - r.position.x, wp.z - r.position.z) <= 2.4 && loaSt.aiWpIdx < loaSt.aiPath.length - 1) {
+        loaSt.aiWpIdx++;
+      }
+      const cur = loaSt.aiPath[Math.min(loaSt.aiWpIdx, loaSt.aiPath.length - 1)];
+      if (cur) return [cur.x, cur.z, dist];
+    } else {
+      loaSt.aiPath = null;
+    }
+    return [tx, tz, dist];
   }
 
   function loaTipXZ() {
@@ -487,6 +516,13 @@ export function buildLoaModule() {
       loaSt.tilt += (0.4 - loaSt.tilt) * 4 * dt;
       if (dist <= arrR) {
         stepLoaDrive(dt, 0, 0);
+        if ((intent.mode === 'parade' || intent.mode === 'garage') && Number.isFinite(intent.yaw)) {
+          let dy = intent.yaw - r.rotation.y;
+          while (dy > Math.PI) dy -= Math.PI * 2;
+          while (dy < -Math.PI) dy += Math.PI * 2;
+          r.rotation.y += Math.sign(dy) * Math.min(Math.abs(dy), 1.8 * dt);
+          if (intent.mode === 'garage') loaSt.stage = 'GARAGE_STANDBY';
+        }
         window.EM?.ai?.notifyArrived?.('loa');
         return;
       }
@@ -499,26 +535,38 @@ export function buildLoaModule() {
       } else if (Math.abs(err) > 1.1) {
         thr = 0.35;
       }
+      const safe = window.EM?.ai?.steerSafe?.('loa', intent.tx, intent.tz, thr, str);
+      if (safe) { thr = safe.thr; str = safe.str; }
       stepLoaDrive(dt, thr, str);
       return;
     }
     const [tx, tz] = loaSt.target;
-    const [dx, dz] = LOA_CFG.DUMP_POS;
+    const [dx, dz] = loaSt.dropTarget || LOA_CFG.DUMP_POS;
+    const phaseIdx = window.EM?.ai?.getPhase?.()?.idx || 0;
+    if (loaSt.stage === 'GARAGE_STANDBY') {
+      loaSt.stage = 'SEEK_PILE';
+      loaSt.stageT = 0;
+    }
     let thr = 0;
     let str = 0;
     if (loaSt.stage === 'SEEK_PILE') {
       loaSt.target = scanBestPile();
+      loaSt.dropTarget = pickDropTarget();
+      loaSt.aiPath = null;
       loaSt.boom = -0.12;
       loaSt.tilt = 0.05;
       loaSt.stage = 'APPROACH';
       loaSt.stageT = 0;
     } else if (loaSt.stage === 'APPROACH') {
-      const [s, err] = steerToward(tx, tz);
-      const dist = Math.hypot(tx - r.position.x, tz - r.position.z);
+      const [wx, wz, dist] = followLoaWaypoint(tx, tz);
+      const [s, err] = steerToward(wx, wz);
       str = s;
       thr = dist > 4.2 ? 0.85 : 0.45;
       if (Math.abs(err) > 1.2) thr = 0.35;
-      if (dist <= 3.7 || loaSt.stageT > 6) {
+      const safe = window.EM?.ai?.steerSafe?.('loa', wx, wz, thr, str);
+      if (safe) { thr = safe.thr; str = safe.str; }
+      if (dist <= 3.7 || loaSt.stageT > 9) {
+        loaSt.aiPath = null;
         loaSt.stage = 'SCOOP';
         loaSt.stageT = 0;
         loaSt.pulseT = 0;
@@ -532,33 +580,44 @@ export function buildLoaModule() {
         const [bx, bz] = loaTipXZ();
         const got = window.EM.world?.dig ? Math.min(window.EM.world.dig(bx, bz, 1.4, 0.28, -0.5).volume, LOA_CFG.CAP - loaSt.loadM3) : 0.6;
         const take = got > 0.02 ? got : 0.55;
+        if (phaseIdx <= 2) window.EM?.workflow?.consumeSpoil?.(take);
         loaSt.loadM3 += take;
         loaSt.totalScooped += take;
       }
       if (loaSt.loadM3 >= LOA_CFG.CAP * 0.85 || loaSt.stageT >= 1.6) {
+        loaSt.dropTarget = pickDropTarget();
+        loaSt.aiPath = null;
         loaSt.stage = 'HAUL';
         loaSt.stageT = 0;
       }
     } else if (loaSt.stage === 'HAUL') {
       loaSt.boom += (0.28 - loaSt.boom) * 4 * dt;
       loaSt.tilt = 0.58;
-      const [s] = steerToward(dx, dz);
-      const dist = Math.hypot(dx - r.position.x, dz - r.position.z);
+      const [wx, wz, dist] = followLoaWaypoint(dx, dz);
+      const [s] = steerToward(wx, wz);
       str = s;
       thr = dist > 4.5 ? 0.9 : 0.45;
-      if (dist <= 3.9 || loaSt.stageT > 7) {
+      const safe = window.EM?.ai?.steerSafe?.('loa', wx, wz, thr, str);
+      if (safe) { thr = safe.thr; str = safe.str; }
+      if (dist <= 4.0 || loaSt.stageT > 10) {
+        loaSt.aiPath = null;
         loaSt.stage = 'DUMP';
         loaSt.stageT = 0;
         loaSt.pulseT = 0;
       }
     } else if (loaSt.stage === 'DUMP') {
-      loaSt.boom += (0.65 - loaSt.boom) * 4 * dt;
+      loaSt.boom += (0.82 - loaSt.boom) * 4 * dt;
       loaSt.tilt += (-0.65 - loaSt.tilt) * 5 * dt;
       if (loaSt.pulseT >= 0.1 && loaSt.loadM3 > 0) {
         loaSt.pulseT = 0;
         const give = Math.min(loaSt.loadM3, 0.75);
         const [bx, bz] = loaTipXZ();
-        window.EM.world?.deposit?.(bx, bz, 1.6, give);
+        if (phaseIdx <= 2) {
+          window.EM?.workflow?.loadDumpTruck?.(give);
+        } else {
+          window.EM.world?.deposit?.(bx, bz, 1.6, give);
+          window.EM?.workflow?.deliverSand?.(give, bx, bz);
+        }
         loaSt.loadM3 -= give;
         loaSt.totalHauled += give;
       }
@@ -638,6 +697,8 @@ export function buildLoaModule() {
     });
     rig.load.visible = loaSt.loadM3 > 0.05;
     rig.load.scale.y = Math.max(0.15, loaSt.loadM3 / LOA_CFG.CAP);
+    const loaPi = window.EM?.ai?.getPhase?.()?.idx || 0;
+    rig.load.material?.color?.set?.(loaPi <= 2 ? PALETTE.DIRT_WET : PALETTE.YELLOW_LT);
     groundLoader(rig);
     const hm = typeof document !== 'undefined' && document.getElementById('hud-mach');
     if (hm) {
@@ -684,6 +745,7 @@ export function buildLoaModule() {
       loaSt.ctrlMode = m || (loaSt.ctrlMode === 'AI' ? 'PLAYER' : 'AI');
     },
     isImmobileDuringWork,
+    isOnShuttle: () => (window.EM?.ai?.getPhase?.()?.idx || 0) < 7,
     onWallHit(nx, nz) {
       const r = loaSt.rig?.root;
       if (!r) return;

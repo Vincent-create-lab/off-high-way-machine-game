@@ -299,7 +299,10 @@ const tfSt = {
 };
 
 export function buildTraffic(T, root) {
-  const cols = [PALETTE.SKY_LOW, PALETTE.CONCRETE, PALETTE.WATER, PALETTE.GREEN, PALETTE.YELLOW_LT, PALETTE.RUST, PALETTE.STEEL];
+  const cols = [
+    PALETTE.RED, PALETTE.CORAL, PALETTE.ORANGE, PALETTE.TEAL, PALETTE.ROYAL_BLUE,
+    PALETTE.PURPLE, PALETTE.CREAM, PALETTE.YELLOW, PALETTE.MINT, PALETTE.PINK
+  ];
   const vMat = new T.MeshToonMaterial({ vertexColors: true });
   const bMat = new T.MeshToonMaterial();
   const cTmp = new T.Color();
@@ -339,8 +342,8 @@ export function buildTraffic(T, root) {
   tfSt.wheelIm.name = 'CITY_CAR_WHEELS';
   tfSt.wheelIm.frustumCulled = false;
 
-  tfSt.colBrakeOn = new T.Color(PALETTE.UI_WARN);
-  tfSt.colBrakeOff = new T.Color(PALETTE.RUST_DK);
+  tfSt.colBrakeOn = new T.Color(PALETTE.SIGNAL_RED);
+  tfSt.colBrakeOff = new T.Color(PALETTE.RED_DK);
   tfSt.brakeIm = new T.InstancedMesh(boxGeo(T, 0.22, 0.12, 0.06, 0.005), new T.MeshBasicMaterial(), roster.length * 2);
   tfSt.brakeIm.name = 'CITY_CAR_BRAKES';
   tfSt.brakeIm.frustumCulled = false;
@@ -359,7 +362,8 @@ export function buildTraffic(T, root) {
     return {
       kind, idx, carIdx: i, loop, s: s % 4,
       spd: 8.5, wait: false, braking: false, wheelRot: 0,
-      halfLen: tfSt.specs[kind].halfLen, x: pose.x, z: pose.z, tx: pose.tx, tz: pose.tz
+      joltT: 0, joltX: 0, joltZ: 0, joltYaw: 0, hitCool: 0,
+      halfLen: tfSt.specs[kind].halfLen, x: pose.x, z: pose.z, tx: pose.tx, tz: pose.tz, yaw: pose.yaw
     };
   });
   Object.values(tfSt.carIms).forEach((p) => { if (p.body.instanceColor) p.body.instanceColor.needsUpdate = true; });
@@ -392,9 +396,29 @@ export function stepTraffic(dt, nsPhase, ewPhase) {
   const poses = active.map((c) => ctCarPose(c.loop, c.s));
   const dm = tfSt.dummy;
 
+  const offSiteMachs = [];
+  const machMap = typeof window !== 'undefined' ? window.EM?.machines : null;
+  if (machMap) {
+    for (const m of Object.values(machMap)) {
+      const pos = m?.getRig?.()?.root?.position;
+      if (pos && (Math.abs(pos.x) > 37 || Math.abs(pos.z) > 37)) {
+        offSiteMachs.push(pos);
+      }
+    }
+  }
+
   for (let i = 0; i < active.length; i++) {
     const c = active[i];
     const pose = poses[i];
+    if (c.hitCool > 0) c.hitCool = Math.max(0, c.hitCool - d);
+    if (c.joltT > 0) {
+      c.joltT = Math.max(0, c.joltT - d);
+      const decay = Math.exp(-2.8 * d);
+      c.joltX *= decay;
+      c.joltZ *= decay;
+      c.joltYaw *= decay;
+    }
+
     const ph = pose.axis === 'NS' ? nsPhase : (pose.axis === 'EW' ? ewPhase : 'green');
     const stopSig = ph !== 'green' && pose.distToStop > 0 && pose.distToStop < 5.4;
 
@@ -418,7 +442,20 @@ export function stepTraffic(dt, nsPhase, ewPhase) {
       }
     }
 
-    c.wait = stopSig || blocked;
+    if (!blocked && offSiteMachs.length) {
+      for (const mp of offSiteMachs) {
+        const dx = mp.x - pose.x;
+        const dz = mp.z - pose.z;
+        const fwd = dx * pose.tx + dz * pose.tz;
+        const lat = Math.abs(-dx * pose.tz + dz * pose.tx);
+        if (fwd > 0 && fwd < c.halfLen + 8.0 && lat < 2.9) {
+          blocked = true;
+          break;
+        }
+      }
+    }
+
+    c.wait = stopSig || blocked || c.joltT > 0.7;
     const targetSpd = c.wait ? 0 : (pose.onCorner ? 6.4 : 8.8);
     const prevSpd = c.spd;
     c.spd += (targetSpd - c.spd) * Math.min(1, d * (c.wait ? 7.5 : 3));
@@ -426,36 +463,40 @@ export function stepTraffic(dt, nsPhase, ewPhase) {
 
     c.s = (c.s + (c.spd * d * 4) / pose.loopLen) % 4;
     const np = ctCarPose(c.loop, c.s);
-    c.x = np.x; c.z = np.z; c.tx = np.tx; c.tz = np.tz;
+    const drawX = np.x + (c.joltX || 0);
+    const drawZ = np.z + (c.joltZ || 0);
+    const drawYaw = np.yaw + (c.joltYaw || 0);
+    c.x = drawX; c.z = drawZ; c.tx = np.tx; c.tz = np.tz; c.yaw = drawYaw;
 
     const sp = tfSt.specs[c.kind];
     const pair = tfSt.carIms[c.kind];
     if (pair && sp) {
       dm.rotation.order = 'XYZ';
-      dm.position.set(np.x, 0.03, np.z);
-      dm.rotation.set(0, np.yaw, 0);
+      dm.position.set(drawX, 0.03, drawZ);
+      dm.rotation.set(0, drawYaw, 0);
       dm.scale.set(1, 1, 1);
       dm.updateMatrix();
       pair.body.setMatrixAt(c.idx, dm.matrix);
       pair.trim.setMatrixAt(c.idx, dm.matrix);
 
       c.wheelRot -= (c.spd * d) / sp.wheelR;
-      const cy = Math.cos(np.yaw);
-      const sy = Math.sin(np.yaw);
+      const cy = Math.cos(drawYaw);
+      const sy = Math.sin(drawYaw);
       dm.rotation.order = 'YXZ';
       sp.wheelOffsets.forEach(([lx, ly, lz], wi) => {
-        dm.position.set(np.x + lx * cy + lz * sy, 0.03 + ly, np.z - lx * sy + lz * cy);
-        dm.rotation.set(c.wheelRot, np.yaw, 0);
+        dm.position.set(drawX + lx * cy + lz * sy, 0.03 + ly, drawZ - lx * sy + lz * cy);
+        dm.rotation.set(c.wheelRot, drawYaw, 0);
         dm.scale.set(1, sp.wheelR, sp.wheelR);
         dm.updateMatrix();
         tfSt.wheelIm.setMatrixAt(c.carIdx * 4 + wi, dm.matrix);
       });
 
       dm.rotation.order = 'XYZ';
-      const bCol = c.braking ? tfSt.colBrakeOn : tfSt.colBrakeOff;
+      const hazardBlink = c.joltT > 0 && Math.floor(c.joltT * 8) % 2 === 0;
+      const bCol = (c.braking || hazardBlink) ? tfSt.colBrakeOn : tfSt.colBrakeOff;
       sp.brakeOffsets.forEach(([lx, ly, lz], bi) => {
-        dm.position.set(np.x + lx * cy + lz * sy, 0.03 + ly, np.z - lx * sy + lz * cy);
-        dm.rotation.set(0, np.yaw, 0);
+        dm.position.set(drawX + lx * cy + lz * sy, 0.03 + ly, drawZ - lx * sy + lz * cy);
+        dm.rotation.set(0, drawYaw, 0);
         dm.scale.set(1, 1, 1);
         dm.updateMatrix();
         tfSt.brakeIm.setMatrixAt(c.carIdx * 2 + bi, dm.matrix);
@@ -473,10 +514,49 @@ export function stepTraffic(dt, nsPhase, ewPhase) {
   if (tfSt.brakeIm.instanceColor) tfSt.brakeIm.instanceColor.needsUpdate = true;
 }
 
+export function checkMachineCollision(id, root, hull, vel) {
+  if (!tfSt.cars.length || !root?.position) return null;
+  const mx = root.position.x;
+  const mz = root.position.z;
+  if (Math.abs(mx) < 35 && Math.abs(mz) < 35) return null;
+  const mr = Math.max(hull?.hx || 1.6, hull?.hz || 2.8) + 0.5;
+  const active = tfSt.cars.slice(0, tfSt.maxVehicles);
+  for (const c of active) {
+    const cr = Math.max(1.1, c.halfLen * 0.72);
+    const dx = c.x - mx;
+    const dz = c.z - mz;
+    const dist = Math.hypot(dx, dz);
+    if (dist >= mr + cr) continue;
+    const nx = dist > 0.01 ? dx / dist : -c.tz;
+    const nz = dist > 0.01 ? dz / dist : c.tx;
+    const push = Math.min(2.6, mr + cr - dist + 1.15);
+    c.joltX = nx * push;
+    c.joltZ = nz * push;
+    c.joltYaw = (nx * c.tz - nz * c.tx >= 0 ? 1 : -1) * 0.48;
+    c.joltT = 2.2;
+    c.spd = 0;
+    c.wait = true;
+    c.braking = true;
+    c.x += c.joltX * 0.5;
+    c.z += c.joltZ * 0.5;
+    const isPlayer = typeof window !== 'undefined' && window.EM?.machines?.[id]?.getState?.()?.ctrlMode === 'PLAYER';
+    if (isPlayer && (c.hitCool || 0) <= 0) {
+      c.hitCool = 3.5;
+      window.EM?.audio?.playSfx?.('carAlarm');
+      window.EM?.audio?.playSfx?.('propCrash');
+      window.EM?.score?.recordPropDamage?.(15, '社会车辆', 'cityCar');
+      window.EM?.core?.emit?.('prop:damaged', { id: `city_car_${c.carIdx}`, kind: 'cityCar', penalty: 15, labelZh: '社会车辆' });
+    }
+    return { hit: true, carIdx: c.carIdx, kind: c.kind, vel };
+  }
+  return null;
+}
+
 export function getCarPoses() {
   return tfSt.cars.slice(0, tfSt.maxVehicles).map((c) => ({
     kind: c.kind, loop: c.loop, s: c.s, x: c.x, z: c.z,
-    halfLen: c.halfLen, spd: c.spd, wait: c.wait, braking: c.braking, wheelRot: c.wheelRot
+    halfLen: c.halfLen, spd: c.spd, wait: c.wait, braking: c.braking, wheelRot: c.wheelRot,
+    joltT: c.joltT || 0
   }));
 }
 

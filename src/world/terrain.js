@@ -32,7 +32,8 @@ const st = {
   pumpId: 0,
   volDelta: 0,
   rebuiltTotal: 0,
-  ruts: 0
+  ruts: 0,
+  pitFrac: 0.18
 };
 let cols = null;
 
@@ -45,11 +46,12 @@ function initColors(THREE) {
   cols = {
     top: c('DIRT_DRY'),
     wet: c('DIRT_WET'),
-    clay: c('RUST'),
+    clay: c('TERRACOTTA').lerp(c('RUST'), 0.45),
     sand: c('SKY_WARM').lerp(c('DIRT_DRY'), 0.35),
     rock: c('ROCK'),
     rockDk: c('ROCK_DK'),
     green: c('GREEN'),
+    greenLt: c('GREEN_LT'),
     tmp: new THREE.Color()
   };
   return cols;
@@ -58,34 +60,50 @@ function initColors(THREE) {
 function makeSoilTex(THREE) {
   if (st.tex || typeof document === 'undefined') return st.tex;
   const cv = document.createElement('canvas');
-  cv.width = 512;
-  cv.height = 512;
+  cv.width = 1024;
+  cv.height = 1024;
   const ctx = cv.getContext('2d');
   if (!ctx) return null;
-  ctx.fillStyle = PALETTE.UI_TEXT;
-  ctx.fillRect(0, 0, 512, 512);
+  ctx.fillStyle = PALETTE.CREAM;
+  ctx.fillRect(0, 0, 1024, 1024);
   let seed = 1337;
   const rnd = () => { seed = (seed * 1664525 + 1013904223) >>> 0; return seed / 4294967296; };
-  const tones = [PALETTE.DIRT_DRY, PALETTE.DIRT_WET, PALETTE.ROCK, PALETTE.ROCK_DK, PALETTE.SKY_WARM, PALETTE.RUST];
-  for (let i = 0; i < 6400; i++) {
-    ctx.globalAlpha = 0.1 + rnd() * 0.22;
-    ctx.fillStyle = tones[(rnd() * tones.length) | 0];
-    const r = 1 + rnd() * 3.8;
-    ctx.fillRect(rnd() * 512, rnd() * 512, r, r * (0.65 + rnd() * 0.7));
+  // Smooth painterly radial watercolor patches (zero sharp pixel speckles)
+  const tones = [PALETTE.DIRT_DRY, PALETTE.SKY_WARM, PALETTE.CREAM, PALETTE.DIRT_WET];
+  for (let i = 0; i < 42; i++) {
+    const cx = rnd() * 1024;
+    const cy = rnd() * 1024;
+    const rad = 90 + rnd() * 180;
+    const col = tones[(rnd() * tones.length) | 0];
+    const grad = typeof ctx.createRadialGradient === 'function' ? ctx.createRadialGradient(cx, cy, rad * 0.1, cx, cy, rad) : null;
+    if (grad && typeof grad.addColorStop === 'function') {
+      grad.addColorStop(0, col);
+      grad.addColorStop(1, PALETTE.CREAM);
+      ctx.fillStyle = grad;
+    } else {
+      ctx.fillStyle = col;
+    }
+    ctx.globalAlpha = 0.08 + rnd() * 0.07;
+    ctx.beginPath();
+    ctx.arc(cx, cy, rad, 0, Math.PI * 2);
+    ctx.fill();
   }
-  ctx.globalAlpha = 0.14;
-  ctx.strokeStyle = PALETTE.DIRT_WET;
-  ctx.lineWidth = 2;
-  for (let y = 12; y < 512; y += 22) {
+  // Soft wide organic ground strata ribbons
+  ctx.globalAlpha = 0.045;
+  ctx.strokeStyle = PALETTE.DIRT_DRY;
+  ctx.lineWidth = 22;
+  ctx.lineCap = 'round';
+  for (let y = 48; y < 1024; y += 96) {
     ctx.beginPath();
     ctx.moveTo(0, y);
-    ctx.quadraticCurveTo(256, y + (rnd() - 0.5) * 18, 512, y + (rnd() - 0.5) * 10);
+    ctx.bezierCurveTo(320, y + (rnd() - 0.5) * 44, 700, y + (rnd() - 0.5) * 44, 1024, y);
     ctx.stroke();
   }
   ctx.globalAlpha = 1;
   const tex = new THREE.CanvasTexture(cv);
   if (THREE.RepeatWrapping) { tex.wrapS = THREE.RepeatWrapping; tex.wrapT = THREE.RepeatWrapping; }
   if (THREE.SRGBColorSpace) tex.colorSpace = THREE.SRGBColorSpace;
+  tex.anisotropy = 8;
   tex.needsUpdate = true;
   st.tex = tex;
   return tex;
@@ -136,11 +154,12 @@ export function sampleCompaction(x, z) {
   return sampleCore(compaction, x, z);
 }
 
-function writeVertexColor(out, k, i) {
+function writeVertexColor(out, k, i, wx = 0, wz = 0) {
   const d = baseHeight[i] - height[i];
   const comp = compaction[i];
   const c = cols.tmp;
-  const gr = ((((i * 2654435761) >>> 24) & 255) / 255 - 0.5) * 0.055;
+  // Smooth low-frequency spatial variation instead of per-vertex random noise
+  const gr = Math.sin(wx * 0.16) * Math.cos(wz * 0.14) * 0.014;
   if (d < -0.025) c.copy(cols.wet).lerp(cols.clay, 0.35).lerp(cols.sand, Math.min(0.78, (-d) * 0.95));
   else if (d <= 0.03) c.copy(cols.top);
   else if (d < 0.65) c.copy(cols.top).lerp(cols.wet, Math.min(0.86, (d - 0.03) * 2.2));
@@ -213,7 +232,7 @@ function rebuildChunk(cid) {
       pos[k + 1] = height[gi];
       pos[k + 2] = wz;
       if (!edited && Math.abs(height[gi] - baseHeight[gi]) > 0.005) edited = true;
-      if (uv) { uv[vi * 2] = wx * 0.22; uv[vi * 2 + 1] = wz * 0.22; }
+      if (uv) { uv[vi * 2] = wx * 0.06; uv[vi * 2 + 1] = wz * 0.06; }
       const hl = gx > 0 ? height[gi - 1] : height[gi];
       const hr = gx < W.CORE_CELLS ? height[gi + 1] : height[gi];
       const hd = gz > 0 ? height[gi - W.GRID_N] : height[gi];
@@ -224,7 +243,7 @@ function rebuildChunk(cid) {
       norm[k] = nx * inv;
       norm[k + 1] = inv;
       norm[k + 2] = nz * inv;
-      writeVertexColor(col, k, gi);
+      writeVertexColor(col, k, gi, wx, wz);
     }
   }
   if (edited && st.sharedAttr && geo.index !== st.sharedAttr) geo.setIndex(st.sharedAttr);
@@ -463,8 +482,10 @@ function makeOuterStrip(THREE, x0, x1, z0, z1) {
     const wz = pos.getZ(i);
     const h = outerHeight(wx, wz);
     pos.setY(i, h);
-    if (uv) uv.setXY(i, wx * 0.22, wz * 0.22);
-    const c = cols.tmp.copy(cols.top).lerp(cols.green, Math.min(0.45, Math.max(0, h * 0.22)));
+    if (uv) uv.setXY(i, wx * 0.06, wz * 0.06);
+    const edgeDist = Math.max(Math.abs(wx), Math.abs(wz)) - 68;
+    const meadowMix = Math.min(0.82, Math.max(0, edgeDist / 24));
+    const c = cols.tmp.copy(cols.top).lerp(cols.greenLt, meadowMix * 0.55).lerp(cols.green, Math.min(0.75, Math.max(0, h * 0.26) + meadowMix * 0.45));
     col[i * 3] = c.r;
     col[i * 3 + 1] = c.g;
     col[i * 3 + 2] = c.b;
@@ -523,7 +544,9 @@ export function flattenRect(x0, x1, z0, z1, targetY = 0) {
   return { cells };
 }
 
-export function seedShowcase() {
+export function carvePitProgress(frac = 1) {
+  const f = clampI(Number(frac) || 0, 0, 1);
+  st.pitFrac = f;
   const pit = getActiveProject()?.pitSpec || { center: [3, -17], hx: 17, hz: 9, maxDepth: 2.2 };
   const cx = pit.center?.[0] ?? 3;
   const cz = pit.center?.[1] ?? -17;
@@ -533,11 +556,12 @@ export function seedShowcase() {
   const innerHz = Math.max(3, outerHz - 3);
   const slopeX = Math.max(1, outerHx - innerHx);
   const slopeZ = Math.max(1, outerHz - innerHz);
-  const pitDepth = Math.min(2.2, pit.maxDepth ?? 2.2) * 0.91;
+  const pitDepth = Math.min(2.2, pit.maxDepth ?? 2.2) * 0.91 * f;
   const gx0 = clampI(Math.floor((cx - outerHx + W.HALF) / W.CELL), 1, W.CORE_CELLS - 1);
   const gx1 = clampI(Math.ceil((cx + outerHx + W.HALF) / W.CELL), 1, W.CORE_CELLS - 1);
   const gz0 = clampI(Math.floor((cz - outerHz + W.HALF) / W.CELL), 1, W.CORE_CELLS - 1);
   const gz1 = clampI(Math.ceil((cz + outerHz + W.HALF) / W.CELL), 1, W.CORE_CELLS - 1);
+  let changed = 0;
   for (let gz = gz0; gz <= gz1; gz++) {
     const wz = -W.HALF + gz * W.CELL;
     const dz = Math.max(0, Math.abs(wz - cz) - innerHz);
@@ -558,15 +582,26 @@ export function seedShowcase() {
         y = -pitDepth * (0.50 + 0.50 * (u * u * (3 - 2 * u)));
       }
       const gi = idx(gx, gz);
-      height[gi] = y;
-      compaction[gi] = 0;
+      if (Math.abs(height[gi] - y) > 0.005) {
+        height[gi] = y;
+        compaction[gi] = 0;
+        changed++;
+      }
     }
   }
-  markDirtyRange(gx0, gx1, gz0, gz1);
-  // Excavated spoil mound in Zone B, well south of z=+8 front plaza & clear of NW facilities
-  deposit(-11.0, 14.5, 3.2, 9.0);
-  // Pre-compacted strip in Zone E for the roller
-  for (let x = 0; x <= 12; x += 2.0) compact(x, 23.5, 1.5, 0.85);
+  if (changed) {
+    markDirtyRange(gx0, gx1, gz0, gz1);
+    if (st.inited) scheduleFlush();
+  }
+  return { frac: f, changed, pitDepth: +pitDepth.toFixed(3) };
+}
+
+export function seedShowcase() {
+  carvePitProgress(0.18);
+  // Excavated spoil mound at building rim PIT_SPOIL_WEST for exc -> loa -> dmp relay
+  deposit(-13.0, 2.5, 2.6, 5.5);
+  // Light pre-compacted haul strip south of building
+  for (let x = -4; x <= 8; x += 2.0) compact(x, 8.5, 1.4, 0.72);
   if (st.inited) {
     while (dirty.size) flushDirty(W.MAX_REBUILD);
   }
@@ -667,6 +702,7 @@ export const worldApi = {
   rut,
   flushDirty,
   flattenRect,
+  carvePitProgress,
   exportDelta,
   importDelta,
   resetTerrain,

@@ -13,7 +13,10 @@ import {
 
 const GAR_CFG = {
   SPAWN: [-23.5, 0, 6.0],
-  STOPS: [[-23.5, 1.5], [-23.5, 6.0], [-23.5, 11.5]],
+  STOPS: [[-20.0, -3.5], [-25.5, 15.5]],
+  CITY_STATION: [-53.5, 1.5],
+  EXIT_CHAIN: [[-27.5, 7.0], [-31.5, 7.0], [-37.5, 7.0], [-43.5, 5.5], [-49.0, 2.5], [-53.5, 1.5]],
+  RETURN_CHAIN: [[-49.0, 2.5], [-43.5, 5.5], [-37.5, 7.0], [-31.5, 7.0], [-25.0, 7.0]],
   CAP_T: 8.0,
   MAX_V: 5.0,
   ACCEL: 2.8,
@@ -21,7 +24,7 @@ const GAR_CFG = {
   MAX_STEER: 0.52,
   WHEEL_R: 0.48,
   WB: 4.25,
-  STAGE_ZH: { ROUTE: '清运行驶', DEPLOY_HOPPER: '展开后装', PACK_CYCLE: '压缩装填', UNLOAD: '后斗卸料' }
+  STAGE_ZH: { ROUTE: '清运行驶', DEPLOY_HOPPER: '展开后装', PACK_CYCLE: '压缩装填', EXIT_TO_STATION: '出城送垃圾站', UNLOAD: '转运站倾卸', RETURN_SITE: '返场清运' }
 };
 
 function makeGarDecalMat(THREE, P) {
@@ -97,7 +100,7 @@ function buildGarChassisAndCab(THREE, root, mats, P) {
       sideDropWindow: true,
       sunVisor: true
     },
-    mats
+    { ...mats, body: mats.cabBody || mats.body }
   );
   cab.position.set(0, 1.02, -2.38);
   root.add(cab);
@@ -409,6 +412,9 @@ export function buildGarModule() {
     packedM3: 0,
     massT: 0,
     density: 0.5,
+    chainIdx: 0,
+    aiPath: null,
+    aiWpIdx: 0,
     keys: {}
   };
 
@@ -420,7 +426,14 @@ export function buildGarModule() {
     const r = rig.root;
     const w = window.EM.world;
     if (!w?.sampleHeight) return;
-    window.EM?.phys?.clampToSite?.(r.position);
+    if (r.position.x >= -35.5) {
+      window.EM?.phys?.clampToSite?.(r.position);
+    } else {
+      r.position.x = Math.max(-60.5, r.position.x);
+      r.position.z = r.position.x < -39.8
+        ? Math.max(-5.5, Math.min(13.5, r.position.z))
+        : Math.max(4.4, Math.min(9.6, r.position.z));
+    }
     const yaw = r.rotation.y;
     const cy = Math.cos(yaw);
     const sy = Math.sin(yaw);
@@ -502,6 +515,13 @@ export function buildGarModule() {
         const arrR = intent.arrivalR || 1.2;
         if (dist <= arrR) {
           stepGarDrive(dt, 0, 0);
+          if ((intent.mode === 'parade' || intent.mode === 'garage') && Number.isFinite(intent.yaw)) {
+            let dy = intent.yaw - r.rotation.y;
+            while (dy > Math.PI) dy -= Math.PI * 2;
+            while (dy < -Math.PI) dy += Math.PI * 2;
+            r.rotation.y += Math.sign(dy) * Math.min(Math.abs(dy), 1.8 * dt);
+            if (intent.mode === 'garage') garSt.stage = 'GARAGE_STANDBY';
+          }
           window.EM?.ai?.notifyArrived?.('gar');
           return;
         }
@@ -520,32 +540,63 @@ export function buildGarModule() {
           str = Math.max(-1, Math.min(1, err * 1.8));
           thr = dist > 3.5 ? 0.78 : 0.42;
         }
+        const safe = window.EM?.ai?.steerSafe?.('gar', intent.tx, intent.tz, thr, str);
+        if (safe) { thr = safe.thr; str = safe.str; }
         stepGarDrive(dt, thr, str);
         return;
       }
     }
-    const [tx, tz] = GAR_CFG.STOPS[garSt.stopIdx];
+    if (garSt.stage === 'GARAGE_STANDBY') {
+      garSt.stage = 'ROUTE';
+      garSt.stageT = 0;
+    }
+    const phaseIdx = window.EM?.ai?.getPhase?.()?.idx || 0;
+    const bldDebrisWp = (phaseIdx >= 4 && phaseIdx <= 5) ? [18.5, 3.5] : [-20.0, -3.5];
+    const activeStop = garSt.stopIdx === 0 ? bldDebrisWp : GAR_CFG.STOPS[1];
     let thr = 0;
     let str = 0;
-    if (garSt.stage === 'ROUTE') {
-      garSt.deployed = false;
-      garSt.hopperAng += -garSt.hopperAng * 4 * dt;
-      garSt.lifterAng += -garSt.lifterAng * 4 * dt;
-      let err = Math.atan2(-(tx - r.position.x), -(tz - r.position.z)) - r.rotation.y;
+    const driveTowards = (tx, tz, useAstar = false) => {
+      let wx = tx;
+      let wz = tz;
+      const distGoal = Math.hypot(tx - r.position.x, tz - r.position.z);
+      if (useAstar && distGoal > 9.0 && window.EM?.ai?.findPath) {
+        if (!garSt.aiPath || Math.hypot(garSt.aiPath[garSt.aiPath.length - 1].x - tx, garSt.aiPath[garSt.aiPath.length - 1].z - tz) > 2.5) {
+          garSt.aiPath = window.EM.ai.findPath(r.position.x, r.position.z, tx, tz, { allowWestGate: true });
+          garSt.aiWpIdx = garSt.aiPath.length > 1 ? 1 : 0;
+        }
+        const wp = garSt.aiPath[Math.min(garSt.aiWpIdx, garSt.aiPath.length - 1)];
+        if (wp && Math.hypot(wp.x - r.position.x, wp.z - r.position.z) <= 2.3 && garSt.aiWpIdx < garSt.aiPath.length - 1) {
+          garSt.aiWpIdx++;
+        }
+        const cur = garSt.aiPath[Math.min(garSt.aiWpIdx, garSt.aiPath.length - 1)];
+        if (cur) { wx = cur.x; wz = cur.z; }
+      }
+      let err = Math.atan2(-(wx - r.position.x), -(wz - r.position.z)) - r.rotation.y;
       while (err > Math.PI) err -= Math.PI * 2;
       while (err < -Math.PI) err += Math.PI * 2;
-      const dist = Math.hypot(tx - r.position.x, tz - r.position.z);
-      if (Math.abs(err) > 1.55) {
+      const dist = Math.hypot(wx - r.position.x, wz - r.position.z);
+      if (Math.abs(err) > 1.65) {
         let bErr = err + (err > 0 ? -Math.PI : Math.PI);
         while (bErr > Math.PI) bErr -= Math.PI * 2;
         while (bErr < -Math.PI) bErr += Math.PI * 2;
         thr = -0.52;
         str = -Math.max(-1, Math.min(1, bErr * 1.6));
       } else {
-        str = garAvoidSteer() ?? Math.max(-1, Math.min(1, err * 1.8));
-        thr = dist > 3.5 ? 0.78 : 0.42;
+        str = (useAstar ? null : garAvoidSteer()) ?? Math.max(-1, Math.min(1, err * 1.8));
+        thr = dist > 3.5 ? 0.85 : 0.48;
       }
-      if (dist <= 1.8 || garSt.stageT > 8) {
+      const safe = window.EM?.ai?.steerSafe?.('gar', wx, wz, thr, str);
+      if (safe) { thr = safe.thr; str = safe.str; }
+      return distGoal;
+    };
+
+    if (garSt.stage === 'ROUTE') {
+      garSt.deployed = false;
+      garSt.hopperAng += -garSt.hopperAng * 4 * dt;
+      garSt.lifterAng += -garSt.lifterAng * 4 * dt;
+      const dist = driveTowards(activeStop[0], activeStop[1], true);
+      if (dist <= 2.2 || garSt.stageT > 11) {
+        garSt.aiPath = null;
         garSt.stage = 'DEPLOY_HOPPER';
         garSt.stageT = 0;
       }
@@ -553,7 +604,9 @@ export function buildGarModule() {
       garSt.deployed = true;
       garSt.lifterAng = Math.sin(Math.min(1, garSt.stageT / 1.1) * Math.PI) * 0.9;
       if (garSt.stageT >= 1.2) {
-        garSt.rawM3 = Math.min(24, garSt.rawM3 + 4.0);
+        if (garSt.stopIdx === 0) window.EM?.workflow?.consumeDebris?.(4.0);
+        else window.EM?.workflow?.consumeWaste?.(6.0);
+        garSt.rawM3 = Math.min(24, garSt.rawM3 + 6.0);
         garSt.stage = 'PACK_CYCLE';
         garSt.stageT = 0;
       }
@@ -564,23 +617,55 @@ export function buildGarModule() {
       garSt.density = Math.min(1, 0.5 + (garSt.packedM3 / 12) * 0.5);
       if (garSt.stageT >= 1.6) {
         garSt.stopsDone++;
-        if (garSt.ctrlMode === 'PLAYER') {
-          window.EM.audio?.playSfx?.('pack');
-          window.EM.core.emit('player:process', { kind: 'gar-stop', machine: 'gar', work: 22 });
+        if (garSt.stopIdx === 0 && garSt.packedM3 < 10) {
+          garSt.stopIdx = 1;
+          garSt.aiPath = null;
+          garSt.stage = 'ROUTE';
+        } else {
+          garSt.chainIdx = 0;
+          garSt.aiPath = null;
+          garSt.stage = 'EXIT_TO_STATION';
         }
-        garSt.stopIdx = (garSt.stopIdx + 1) % GAR_CFG.STOPS.length;
-        garSt.stage = garSt.packedM3 >= 11 ? 'UNLOAD' : 'ROUTE';
         garSt.stageT = 0;
       }
-    } else {
-      garSt.hopperAng += (0.55 - garSt.hopperAng) * 4 * dt;
-      if (garSt.stageT >= 1.6) {
+    } else if (garSt.stage === 'EXIT_TO_STATION') {
+      garSt.deployed = false;
+      garSt.hopperAng += -garSt.hopperAng * 4 * dt;
+      const wp = GAR_CFG.EXIT_CHAIN[Math.min(garSt.chainIdx, GAR_CFG.EXIT_CHAIN.length - 1)];
+      const dist = driveTowards(wp[0], wp[1], garSt.chainIdx === 0);
+      if (dist <= 2.3 || garSt.stageT > 8) {
+        garSt.stageT = 0;
+        if (garSt.chainIdx < GAR_CFG.EXIT_CHAIN.length - 1) {
+          garSt.chainIdx++;
+        } else {
+          garSt.stage = 'UNLOAD';
+        }
+      }
+    } else if (garSt.stage === 'UNLOAD') {
+      garSt.hopperAng += (0.68 - garSt.hopperAng) * 4 * dt;
+      if (garSt.stageT >= 1.8) {
+        window.EM?.workflow?.recordCityDisposal?.(garSt.massT || 5.0);
         garSt.rawM3 = 0;
         garSt.packedM3 = 0;
         garSt.massT = 0;
         garSt.density = 0.5;
-        garSt.stage = 'ROUTE';
+        garSt.stopIdx = 0;
+        garSt.chainIdx = 0;
+        garSt.stage = 'RETURN_SITE';
         garSt.stageT = 0;
+      }
+    } else {
+      garSt.hopperAng += -garSt.hopperAng * 4 * dt;
+      const wp = GAR_CFG.RETURN_CHAIN[Math.min(garSt.chainIdx, GAR_CFG.RETURN_CHAIN.length - 1)];
+      const dist = driveTowards(wp[0], wp[1], false);
+      if (dist <= 2.4 || garSt.stageT > 8) {
+        garSt.stageT = 0;
+        if (garSt.chainIdx < GAR_CFG.RETURN_CHAIN.length - 1) {
+          garSt.chainIdx++;
+        } else {
+          garSt.aiPath = null;
+          garSt.stage = 'ROUTE';
+        }
       }
     }
     stepGarDrive(dt, thr, str);
@@ -593,6 +678,22 @@ export function buildGarModule() {
       garSt.deployed = !garSt.deployed;
     }
     garSt.hopperAng += ((garSt.deployed ? 0.35 : 0) - garSt.hopperAng) * 4 * dt;
+    const r = garSt.rig.root;
+    const atCityStation = Math.hypot(r.position.x - GAR_CFG.CITY_STATION[0], r.position.z - GAR_CFG.CITY_STATION[1]) < 7.5;
+    if (keys.Space && atCityStation && (garSt.packedM3 > 0.2 || garSt.deployed)) {
+      const disposedMass = garSt.massT || 4.0;
+      garSt.rawM3 = 0;
+      garSt.packedM3 = 0;
+      garSt.massT = 0;
+      garSt.density = 0.5;
+      garSt.stopsDone++;
+      window.EM?.workflow?.recordCityDisposal?.(disposedMass);
+      window.EM.audio?.playSfx?.('dump');
+      window.EM.core.emit('player:process', { kind: 'gar-city', machine: 'gar', work: 28 });
+      window.EM?.toast?.('✅ 已在城市边缘垃圾转运站完成倾倒！', 2400);
+      keys.Space = false;
+      return;
+    }
     if (keys.Space && garSt.deployed) {
       const prevRaw = garSt.rawM3;
       garSt.packPhase += 4 * dt;
@@ -677,6 +778,7 @@ export function buildGarModule() {
       garSt.ctrlMode = m || (garSt.ctrlMode === 'AI' ? 'PLAYER' : 'AI');
     },
     isImmobileDuringWork,
+    isOnShuttle: () => (window.EM?.ai?.getPhase?.()?.idx || 0) < 7,
     onWallHit(nx, nz) {
       const r = garSt.rig?.root;
       if (!r) return;

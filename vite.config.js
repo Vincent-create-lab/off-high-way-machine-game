@@ -9,9 +9,41 @@ export default defineConfig({
       registerType: 'autoUpdate',
       includeAssets: ['icon-192.png', 'icon-512.png', 'apple-touch-icon.png'],
       workbox: {
+        cleanupOutdatedCaches: true,
         maximumFileSizeToCacheInBytes: 5 * 1024 * 1024,
-        globPatterns: ['**/*.{js,css,html,webmanifest,png,svg}'],
-        navigateFallback: 'index.html'
+        globPatterns: ['**/*.{js,css,html,webmanifest,png,jpg,jpeg,webp,svg}'],
+        navigateFallback: 'index.html',
+        runtimeCaching: [
+          {
+            urlPattern: /\/audio\/.+\.json$/i,
+            handler: 'NetworkFirst',
+            options: {
+              cacheName: 'em-audio-meta-v2',
+              networkTimeoutSeconds: 3,
+              expiration: {
+                maxEntries: 16,
+                maxAgeSeconds: 60 * 60 * 24 * 30
+              },
+              cacheableResponse: {
+                statuses: [0, 200]
+              }
+            }
+          },
+          {
+            urlPattern: /\/audio\/.+\.(m4a|mp3|wav)$/i,
+            handler: 'CacheFirst',
+            options: {
+              cacheName: 'em-audio-v2',
+              expiration: {
+                maxEntries: 240,
+                maxAgeSeconds: 60 * 60 * 24 * 30
+              },
+              cacheableResponse: {
+                statuses: [0, 200]
+              }
+            }
+          }
+        ]
       },
       manifest: {
         name: '工程机械：超市建造',

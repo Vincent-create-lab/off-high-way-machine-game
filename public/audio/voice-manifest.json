@@ -1,0 +1,1304 @@
+{
+  "version": 1,
+  "generatedAt": "2026-12-07T14:23:49.278Z",
+  "total": 138,
+  "byCategory": {
+    "guide": 24,
+    "celebration": 10,
+    "safety": 8,
+    "kid_card": 32,
+    "kid_quiz": 64
+  },
+  "items": [
+    {
+      "id": "welcome",
+      "key": "welcome",
+      "category": "guide",
+      "tonePrompt": "请用温暖自然、清晰干练的中文女声工程科普引导语气朗读以下台词，语速适中、咬字清晰、亲切可靠：",
+      "text": "欢迎来到超级市场建设工地。数字键一到八接管机械，点击机械或地面可以打开快捷菜单。",
+      "outFile": "voice/welcome.m4a",
+      "source": "src/ui/polish.js"
+    },
+    {
+      "id": "tour_exc",
+      "key": "tour:exc",
+      "category": "guide",
+      "tonePrompt": "请用温暖自然、清晰干练的中文女声工程科普引导语气朗读以下台词，语速适中、咬字清晰、亲切可靠：",
+      "text": "这里是挖掘机，正挥动大臂把基坑里的泥土一斗一斗挖出来。",
+      "outFile": "voice/tour_exc.m4a",
+      "source": "src/ui/polish.js"
+    },
+    {
+      "id": "tour_loa",
+      "key": "tour:loa",
+      "category": "guide",
+      "tonePrompt": "请用温暖自然、清晰干练的中文女声工程科普引导语气朗读以下台词，语速适中、咬字清晰、亲切可靠：",
+      "text": "装载机开足马力，把松散的土石和沙料铲起装车。",
+      "outFile": "voice/tour_loa.m4a",
+      "source": "src/ui/polish.js"
+    },
+    {
+      "id": "tour_drl",
+      "key": "tour:drl",
+      "category": "guide",
+      "tonePrompt": "请用温暖自然、清晰干练的中文女声工程科普引导语气朗读以下台词，语速适中、咬字清晰、亲切可靠：",
+      "text": "旋挖钻机正在稳稳下钻，为超市主体打出一排坚固的承重桩。",
+      "outFile": "voice/tour_drl.m4a",
+      "source": "src/ui/polish.js"
+    },
+    {
+      "id": "tour_gar",
+      "key": "tour:gar",
+      "category": "guide",
+      "tonePrompt": "请用温暖自然、清晰干练的中文女声工程科普引导语气朗读以下台词，语速适中、咬字清晰、亲切可靠：",
+      "text": "垃圾车一路收集工地边角的建筑废料，洗完轮胎送到城外垃圾站。",
+      "outFile": "voice/tour_gar.m4a",
+      "source": "src/ui/polish.js"
+    },
+    {
+      "id": "tour_rol",
+      "key": "tour:rol",
+      "category": "guide",
+      "tonePrompt": "请用温暖自然、清晰干练的中文女声工程科普引导语气朗读以下台词，语速适中、咬字清晰、亲切可靠：",
+      "text": "压路机开启振动钢轮，把施工便道和超市前广场一遍遍压平。",
+      "outFile": "voice/tour_rol.m4a",
+      "source": "src/ui/polish.js"
+    },
+    {
+      "id": "tour_crn",
+      "key": "tour:crn",
+      "category": "guide",
+      "tonePrompt": "请用温暖自然、清晰干练的中文女声工程科普引导语气朗读以下台词，语速适中、咬字清晰、亲切可靠：",
+      "text": "汽车吊支腿已撑稳，正把钢筋和钢梁缓缓吊向超市主体上方。",
+      "outFile": "voice/tour_crn.m4a",
+      "source": "src/ui/polish.js"
+    },
+    {
+      "id": "tour_mix",
+      "key": "tour:mix",
+      "category": "guide",
+      "tonePrompt": "请用温暖自然、清晰干练的中文女声工程科普引导语气朗读以下台词，语速适中、咬字清晰、亲切可靠：",
+      "text": "混凝土搅拌车滚筒不停转动，把刚拌好的水泥砂浆送到浇筑点。",
+      "outFile": "voice/tour_mix.m4a",
+      "source": "src/ui/polish.js"
+    },
+    {
+      "id": "tour_dmp",
+      "key": "tour:dmp",
+      "category": "guide",
+      "tonePrompt": "请用温暖自然、清晰干练的中文女声工程科普引导语气朗读以下台词，语速适中、咬字清晰、亲切可靠：",
+      "text": "大型运沙车往返原料场和工地之间，卸下金黄的砂石铺垫场地。",
+      "outFile": "voice/tour_dmp.m4a",
+      "source": "src/ui/polish.js"
+    },
+    {
+      "id": "guide_exc",
+      "key": "guide:exc",
+      "category": "guide",
+      "tonePrompt": "请用温暖自然、清晰干练的中文女声工程科普引导语气朗读以下台词，语速适中、咬字清晰、亲切可靠：",
+      "text": "你现在驾驶的是挖掘机，试试前后行驶、左右转向，跟着地面的金色光圈完成这一轮作业吧。",
+      "outFile": "voice/guide_exc.m4a",
+      "source": "src/ui/polish.js"
+    },
+    {
+      "id": "guide_loa",
+      "key": "guide:loa",
+      "category": "guide",
+      "tonePrompt": "请用温暖自然、清晰干练的中文女声工程科普引导语气朗读以下台词，语速适中、咬字清晰、亲切可靠：",
+      "text": "你现在驾驶的是装载机，试试前后行驶、左右转向，跟着地面的金色光圈完成这一轮作业吧。",
+      "outFile": "voice/guide_loa.m4a",
+      "source": "src/ui/polish.js"
+    },
+    {
+      "id": "guide_drl",
+      "key": "guide:drl",
+      "category": "guide",
+      "tonePrompt": "请用温暖自然、清晰干练的中文女声工程科普引导语气朗读以下台词，语速适中、咬字清晰、亲切可靠：",
+      "text": "你现在驾驶的是旋挖钻机，试试前后行驶、左右转向，跟着地面的金色光圈完成这一轮作业吧。",
+      "outFile": "voice/guide_drl.m4a",
+      "source": "src/ui/polish.js"
+    },
+    {
+      "id": "guide_gar",
+      "key": "guide:gar",
+      "category": "guide",
+      "tonePrompt": "请用温暖自然、清晰干练的中文女声工程科普引导语气朗读以下台词，语速适中、咬字清晰、亲切可靠：",
+      "text": "你现在驾驶的是垃圾车，试试前后行驶、左右转向，跟着地面的金色光圈完成这一轮作业吧。",
+      "outFile": "voice/guide_gar.m4a",
+      "source": "src/ui/polish.js"
+    },
+    {
+      "id": "guide_rol",
+      "key": "guide:rol",
+      "category": "guide",
+      "tonePrompt": "请用温暖自然、清晰干练的中文女声工程科普引导语气朗读以下台词，语速适中、咬字清晰、亲切可靠：",
+      "text": "你现在驾驶的是压路机，试试前后行驶、左右转向，跟着地面的金色光圈完成这一轮作业吧。",
+      "outFile": "voice/guide_rol.m4a",
+      "source": "src/ui/polish.js"
+    },
+    {
+      "id": "guide_crn",
+      "key": "guide:crn",
+      "category": "guide",
+      "tonePrompt": "请用温暖自然、清晰干练的中文女声工程科普引导语气朗读以下台词，语速适中、咬字清晰、亲切可靠：",
+      "text": "你现在驾驶的是起重机，试试前后行驶、左右转向，跟着地面的金色光圈完成这一轮作业吧。",
+      "outFile": "voice/guide_crn.m4a",
+      "source": "src/ui/polish.js"
+    },
+    {
+      "id": "guide_mix",
+      "key": "guide:mix",
+      "category": "guide",
+      "tonePrompt": "请用温暖自然、清晰干练的中文女声工程科普引导语气朗读以下台词，语速适中、咬字清晰、亲切可靠：",
+      "text": "你现在驾驶的是搅拌车，试试前后行驶、左右转向，跟着地面的金色光圈完成这一轮作业吧。",
+      "outFile": "voice/guide_mix.m4a",
+      "source": "src/ui/polish.js"
+    },
+    {
+      "id": "guide_dmp",
+      "key": "guide:dmp",
+      "category": "guide",
+      "tonePrompt": "请用温暖自然、清晰干练的中文女声工程科普引导语气朗读以下台词，语速适中、咬字清晰、亲切可靠：",
+      "text": "你现在驾驶的是运沙车，试试前后行驶、左右转向，跟着地面的金色光圈完成这一轮作业吧。",
+      "outFile": "voice/guide_dmp.m4a",
+      "source": "src/ui/polish.js"
+    },
+    {
+      "id": "phase_0",
+      "key": "phase:0",
+      "category": "guide",
+      "tonePrompt": "请用温暖自然、清晰干练的中文女声工程科普引导语气朗读以下台词，语速适中、咬字清晰、亲切可靠：",
+      "text": "工程正式开工啦，我们先请挖掘机清理表土，垃圾车负责把杂物运出工地。",
+      "outFile": "voice/phase_0.m4a",
+      "source": "src/ui/hud.js"
+    },
+    {
+      "id": "phase_1",
+      "key": "phase:1",
+      "category": "guide",
+      "tonePrompt": "请用温暖自然、清晰干练的中文女声工程科普引导语气朗读以下台词，语速适中、咬字清晰、亲切可靠：",
+      "text": "现在进入基坑开挖阶段，由挖掘机主力向下挖出超市地下基础。",
+      "outFile": "voice/phase_1.m4a",
+      "source": "src/ui/hud.js"
+    },
+    {
+      "id": "phase_2",
+      "key": "phase:2",
+      "category": "guide",
+      "tonePrompt": "请用温暖自然、清晰干练的中文女声工程科普引导语气朗读以下台词，语速适中、咬字清晰、亲切可靠：",
+      "text": "旋挖钻机已经就位，接下来我们要沿着超市主体打下稳固的桩基。",
+      "outFile": "voice/phase_2.m4a",
+      "source": "src/ui/hud.js"
+    },
+    {
+      "id": "phase_3",
+      "key": "phase:3",
+      "category": "guide",
+      "tonePrompt": "请用温暖自然、清晰干练的中文女声工程科普引导语气朗读以下台词，语速适中、咬字清晰、亲切可靠：",
+      "text": "基础垫层铺好了，压路机来回压实地面，让地基更加平整结实。",
+      "outFile": "voice/phase_3.m4a",
+      "source": "src/ui/hud.js"
+    },
+    {
+      "id": "phase_4",
+      "key": "phase:4",
+      "category": "guide",
+      "tonePrompt": "请用温暖自然、清晰干练的中文女声工程科普引导语气朗读以下台词，语速适中、咬字清晰、亲切可靠：",
+      "text": "钢结构材料进场了，汽车吊伸展支腿，把大钢梁一跨一跨吊装就位。",
+      "outFile": "voice/phase_4.m4a",
+      "source": "src/ui/hud.js"
+    },
+    {
+      "id": "phase_5",
+      "key": "phase:5",
+      "category": "guide",
+      "tonePrompt": "请用温暖自然、清晰干练的中文女声工程科普引导语气朗读以下台词，语速适中、咬字清晰、亲切可靠：",
+      "text": "超市主体开始封顶了，大家配合吊装屋面板，让大卖场成形。",
+      "outFile": "voice/phase_5.m4a",
+      "source": "src/ui/hud.js"
+    },
+    {
+      "id": "phase_6",
+      "key": "phase:6",
+      "category": "guide",
+      "tonePrompt": "请用温暖自然、清晰干练的中文女声工程科普引导语气朗读以下台词，语速适中、咬字清晰、亲切可靠：",
+      "text": "最后一步是门前广场铺装和路边硬化，压路机收尾压实就大功告成啦。",
+      "outFile": "voice/phase_6.m4a",
+      "source": "src/ui/hud.js"
+    },
+    {
+      "id": "phase_7",
+      "key": "phase:7",
+      "category": "celebration",
+      "tonePrompt": "请用温暖明快、充满鼓励感的中文女声工程科普引导语气朗读以下祝贺台词：",
+      "text": "全部施工圆满完成，机队正在超市门前整整齐齐列队迎接开业！",
+      "outFile": "voice/phase_7.m4a",
+      "source": "src/ui/hud.js"
+    },
+    {
+      "id": "why_drlCollapse",
+      "key": "why:drlCollapse",
+      "category": "safety",
+      "tonePrompt": "请用沉稳醒目、吐字清晰、带有安全提示分寸感的中文女声朗读以下安全警示：",
+      "text": "砂层塌孔会让护筒倾斜卡钻，先降速再提钻。",
+      "outFile": "voice/why_drlCollapse.m4a",
+      "source": "src/ui/hud.js"
+    },
+    {
+      "id": "why_rolOver",
+      "key": "why:rolOver",
+      "category": "safety",
+      "tonePrompt": "请用沉稳醒目、吐字清晰、带有安全提示分寸感的中文女声朗读以下安全警示：",
+      "text": "反复超压会挤碎骨料引发地坪微裂，该换下一车道了。",
+      "outFile": "voice/why_rolOver.m4a",
+      "source": "src/ui/hud.js"
+    },
+    {
+      "id": "why_crnOverload",
+      "key": "why:crnOverload",
+      "category": "safety",
+      "tonePrompt": "请用沉稳醒目、吐字清晰、带有安全提示分寸感的中文女声朗读以下安全警示：",
+      "text": "臂伸越远倾覆力矩越大，已自动锁死，请先收臂或抬仰角。",
+      "outFile": "voice/why_crnOverload.m4a",
+      "source": "src/ui/hud.js"
+    },
+    {
+      "id": "why_garHeavy",
+      "key": "why:garHeavy",
+      "category": "safety",
+      "tonePrompt": "请用沉稳醒目、吐字清晰、带有安全提示分寸感的中文女声朗读以下安全警示：",
+      "text": "满载压实后整车惯性剧增，制动距离变长，转弯前先减速。",
+      "outFile": "voice/why_garHeavy.m4a",
+      "source": "src/ui/hud.js"
+    },
+    {
+      "id": "why_loaTilt",
+      "key": "why:loaTilt",
+      "category": "safety",
+      "tonePrompt": "请用沉稳醒目、吐字清晰、带有安全提示分寸感的中文女声朗读以下安全警示：",
+      "text": "重斗举太高会抬升重心，急转易侧翻，行驶前先把动臂放低。",
+      "outFile": "voice/why_loaTilt.m4a",
+      "source": "src/ui/hud.js"
+    },
+    {
+      "id": "why_dmpTilt",
+      "key": "why:dmpTilt",
+      "category": "safety",
+      "tonePrompt": "请用沉稳醒目、吐字清晰、带有安全提示分寸感的中文女声朗读以下安全警示：",
+      "text": "举起货斗时重心大幅升高，必须停稳平地卸完降斗再行驶。",
+      "outFile": "voice/why_dmpTilt.m4a",
+      "source": "src/ui/hud.js"
+    },
+    {
+      "id": "route_exc",
+      "key": "route:exc",
+      "category": "celebration",
+      "tonePrompt": "请用温暖明快、充满鼓励感的中文女声工程科普引导语气朗读以下祝贺台词：",
+      "text": "太棒了，挖掘机顺利完成了这一轮协同任务！",
+      "outFile": "voice/route_exc.m4a",
+      "source": "src/ai/routes.js"
+    },
+    {
+      "id": "route_loa",
+      "key": "route:loa",
+      "category": "celebration",
+      "tonePrompt": "请用温暖明快、充满鼓励感的中文女声工程科普引导语气朗读以下祝贺台词：",
+      "text": "太棒了，装载机顺利完成了这一轮协同任务！",
+      "outFile": "voice/route_loa.m4a",
+      "source": "src/ai/routes.js"
+    },
+    {
+      "id": "route_drl",
+      "key": "route:drl",
+      "category": "celebration",
+      "tonePrompt": "请用温暖明快、充满鼓励感的中文女声工程科普引导语气朗读以下祝贺台词：",
+      "text": "太棒了，旋挖钻机顺利完成了这一轮协同任务！",
+      "outFile": "voice/route_drl.m4a",
+      "source": "src/ai/routes.js"
+    },
+    {
+      "id": "route_gar",
+      "key": "route:gar",
+      "category": "celebration",
+      "tonePrompt": "请用温暖明快、充满鼓励感的中文女声工程科普引导语气朗读以下祝贺台词：",
+      "text": "太棒了，垃圾车顺利完成了这一轮协同任务！",
+      "outFile": "voice/route_gar.m4a",
+      "source": "src/ai/routes.js"
+    },
+    {
+      "id": "route_rol",
+      "key": "route:rol",
+      "category": "celebration",
+      "tonePrompt": "请用温暖明快、充满鼓励感的中文女声工程科普引导语气朗读以下祝贺台词：",
+      "text": "太棒了，压路机顺利完成了这一轮协同任务！",
+      "outFile": "voice/route_rol.m4a",
+      "source": "src/ai/routes.js"
+    },
+    {
+      "id": "route_crn",
+      "key": "route:crn",
+      "category": "celebration",
+      "tonePrompt": "请用温暖明快、充满鼓励感的中文女声工程科普引导语气朗读以下祝贺台词：",
+      "text": "太棒了，起重机顺利完成了这一轮协同任务！",
+      "outFile": "voice/route_crn.m4a",
+      "source": "src/ai/routes.js"
+    },
+    {
+      "id": "route_mix",
+      "key": "route:mix",
+      "category": "celebration",
+      "tonePrompt": "请用温暖明快、充满鼓励感的中文女声工程科普引导语气朗读以下祝贺台词：",
+      "text": "太棒了，搅拌车顺利完成了这一轮协同任务！",
+      "outFile": "voice/route_mix.m4a",
+      "source": "src/ai/routes.js"
+    },
+    {
+      "id": "route_dmp",
+      "key": "route:dmp",
+      "category": "celebration",
+      "tonePrompt": "请用温暖明快、充满鼓励感的中文女声工程科普引导语气朗读以下祝贺台词：",
+      "text": "太棒了，运沙车顺利完成了这一轮协同任务！",
+      "outFile": "voice/route_dmp.m4a",
+      "source": "src/ai/routes.js"
+    },
+    {
+      "id": "heat_warn",
+      "key": "heat:warn",
+      "category": "safety",
+      "tonePrompt": "请用沉稳醒目、吐字清晰、带有安全提示分寸感的中文女声朗读以下安全警示：",
+      "text": "液压油温偏高，歇一下",
+      "outFile": "voice/heat_warn.m4a",
+      "source": "src/core/audio.js"
+    },
+    {
+      "id": "heat_overheat",
+      "key": "heat:overheat",
+      "category": "safety",
+      "tonePrompt": "请用沉稳醒目、吐字清晰、带有安全提示分寸感的中文女声朗读以下安全警示：",
+      "text": "液压系统过热，强制停机冷却六秒。",
+      "outFile": "voice/heat_overheat.m4a",
+      "source": "src/core/audio.js"
+    },
+    {
+      "id": "cards_full",
+      "key": "cards:full",
+      "category": "celebration",
+      "tonePrompt": "请用温暖明快、充满鼓励感的中文女声工程科普引导语气朗读以下祝贺台词：",
+      "text": "知识卡全部集齐，本局全部机械效率提升一成！",
+      "outFile": "voice/cards_full.m4a",
+      "source": "src/ui/score.js"
+    },
+    {
+      "id": "kid_card_exc_arm_kid",
+      "key": "kid:card:exc_arm_kid",
+      "category": "kid_card",
+      "tonePrompt": "请用温柔亲切、充满童趣和画面感的中文大姐姐女声朗读以下儿童科普台词，把拟声词读得生动活泼：",
+      "text": "嘿咻嘿咻！挖掘机把小胳膊收近一点，咔嚓一下就能挖起一大斗土，伸太远反而没力气啦！",
+      "outFile": "voice/kid_card_exc_arm_kid.m4a",
+      "source": "src/ui/kidCardsData.js"
+    },
+    {
+      "id": "kid_quiz_exc_arm_kid_ok",
+      "key": "kid:quiz:exc_arm_kid:ok",
+      "category": "kid_quiz",
+      "tonePrompt": "请用温柔亲切、鼓励互动、带有生动拟声词表现力的中文大姐姐女声朗读以下儿童反馈：",
+      "text": "答对啦！胳膊收近像抱大南瓜，挖土最有劲！",
+      "outFile": "voice/kid_quiz_exc_arm_kid_ok.m4a",
+      "source": "src/ui/kidCardsData.js"
+    },
+    {
+      "id": "kid_quiz_exc_arm_kid_bad",
+      "key": "kid:quiz:exc_arm_kid:bad",
+      "category": "kid_quiz",
+      "tonePrompt": "请用温柔亲切、鼓励互动、带有生动拟声词表现力的中文大姐姐女声朗读以下儿童反馈：",
+      "text": "哎呀，伸得越远胳膊越累，挖土就使不上劲啦！",
+      "outFile": "voice/kid_quiz_exc_arm_kid_bad.m4a",
+      "source": "src/ui/kidCardsData.js"
+    },
+    {
+      "id": "kid_card_exc_tracks_kid",
+      "key": "kid:card:exc_tracks_kid",
+      "category": "kid_card",
+      "tonePrompt": "请用温柔亲切、充满童趣和画面感的中文大姐姐女声朗读以下儿童科普台词，把拟声词读得生动活泼：",
+      "text": "咔嚓咔嚓！挖掘机穿着宽宽的大铁鞋，就像踩雪鞋一样，在软软的泥地上稳稳走路不陷脚！",
+      "outFile": "voice/kid_card_exc_tracks_kid.m4a",
+      "source": "src/ui/kidCardsData.js"
+    },
+    {
+      "id": "kid_quiz_exc_tracks_kid_ok",
+      "key": "kid:quiz:exc_tracks_kid:ok",
+      "category": "kid_quiz",
+      "tonePrompt": "请用温柔亲切、鼓励互动、带有生动拟声词表现力的中文大姐姐女声朗读以下儿童反馈：",
+      "text": "答对啦！面积越大越分散重量，踩泥稳稳的！",
+      "outFile": "voice/kid_quiz_exc_tracks_kid_ok.m4a",
+      "source": "src/ui/kidCardsData.js"
+    },
+    {
+      "id": "kid_quiz_exc_tracks_kid_bad",
+      "key": "kid:quiz:exc_tracks_kid:bad",
+      "category": "kid_quiz",
+      "tonePrompt": "请用温柔亲切、鼓励互动、带有生动拟声词表现力的中文大姐姐女声朗读以下儿童反馈：",
+      "text": "再想想哦，鞋底太细会一脚扎进泥坑里！",
+      "outFile": "voice/kid_quiz_exc_tracks_kid_bad.m4a",
+      "source": "src/ui/kidCardsData.js"
+    },
+    {
+      "id": "kid_card_exc_steps_kid",
+      "key": "kid:card:exc_steps_kid",
+      "category": "kid_card",
+      "tonePrompt": "请用温柔亲切、充满童趣和画面感的中文大姐姐女声朗读以下儿童科普台词，把拟声词读得生动活泼：",
+      "text": "沙沙沙！挖掘机先挖第一层，再像走小楼梯一样挖下一层，留出安全斜坡，泥巴就不会滑下来！",
+      "outFile": "voice/kid_card_exc_steps_kid.m4a",
+      "source": "src/ui/kidCardsData.js"
+    },
+    {
+      "id": "kid_quiz_exc_steps_kid_ok",
+      "key": "kid:quiz:exc_steps_kid:ok",
+      "category": "kid_quiz",
+      "tonePrompt": "请用温柔亲切、鼓励互动、带有生动拟声词表现力的中文大姐姐女声朗读以下儿童反馈：",
+      "text": "真聪明！分层留斜坡，边上的泥土才会乖乖站稳！",
+      "outFile": "voice/kid_quiz_exc_steps_kid_ok.m4a",
+      "source": "src/ui/kidCardsData.js"
+    },
+    {
+      "id": "kid_quiz_exc_steps_kid_bad",
+      "key": "kid:quiz:exc_steps_kid:bad",
+      "category": "kid_quiz",
+      "tonePrompt": "请用温柔亲切、鼓励互动、带有生动拟声词表现力的中文大姐姐女声朗读以下儿童反馈：",
+      "text": "危险哦！直直挖太深，边上的泥土容易滑下来塌掉！",
+      "outFile": "voice/kid_quiz_exc_steps_kid_bad.m4a",
+      "source": "src/ui/kidCardsData.js"
+    },
+    {
+      "id": "kid_card_loa_bend_kid",
+      "key": "kid:card:loa_bend_kid",
+      "category": "kid_card",
+      "tonePrompt": "请用温柔亲切、充满童趣和画面感的中文大姐姐女声朗读以下儿童科普台词，把拟声词读得生动活泼：",
+      "text": "咔嗒咔嗒！装载机肚子里有个灵活的小腰关节，弯一弯身子，小圈圈里也能嗖地拐过去！",
+      "outFile": "voice/kid_card_loa_bend_kid.m4a",
+      "source": "src/ui/kidCardsData.js"
+    },
+    {
+      "id": "kid_quiz_loa_bend_kid_ok",
+      "key": "kid:quiz:loa_bend_kid:ok",
+      "category": "kid_quiz",
+      "tonePrompt": "请用温柔亲切、鼓励互动、带有生动拟声词表现力的中文大姐姐女声朗读以下儿童反馈：",
+      "text": "答对啦！中间折腰转向，后轮跟着前轮走，圈圈特别小！",
+      "outFile": "voice/kid_quiz_loa_bend_kid_ok.m4a",
+      "source": "src/ui/kidCardsData.js"
+    },
+    {
+      "id": "kid_quiz_loa_bend_kid_bad",
+      "key": "kid:quiz:loa_bend_kid:bad",
+      "category": "kid_quiz",
+      "tonePrompt": "请用温柔亲切、鼓励互动、带有生动拟声词表现力的中文大姐姐女声朗读以下儿童反馈：",
+      "text": "哈哈，轮子可不会飞，全靠车身中间会折腰转弯呢！",
+      "outFile": "voice/kid_quiz_loa_bend_kid_bad.m4a",
+      "source": "src/ui/kidCardsData.js"
+    },
+    {
+      "id": "kid_card_loa_belly_kid",
+      "key": "kid:card:loa_belly_kid",
+      "category": "kid_card",
+      "tonePrompt": "请用温柔亲切、充满童趣和画面感的中文大姐姐女声朗读以下儿童科普台词，把拟声词读得生动活泼：",
+      "text": "呼呼！大铲斗装满重土时，要像抱大西瓜一样贴近胸口低低走，举太高转弯会晃倒哦！",
+      "outFile": "voice/kid_card_loa_belly_kid.m4a",
+      "source": "src/ui/kidCardsData.js"
+    },
+    {
+      "id": "kid_quiz_loa_belly_kid_ok",
+      "key": "kid:quiz:loa_belly_kid:ok",
+      "category": "kid_quiz",
+      "tonePrompt": "请用温柔亲切、鼓励互动、带有生动拟声词表现力的中文大姐姐女声朗读以下儿童反馈：",
+      "text": "太棒了！重东西放低低的，车子重心稳，不会侧翻！",
+      "outFile": "voice/kid_quiz_loa_belly_kid_ok.m4a",
+      "source": "src/ui/kidCardsData.js"
+    },
+    {
+      "id": "kid_quiz_loa_belly_kid_bad",
+      "key": "kid:quiz:loa_belly_kid:bad",
+      "category": "kid_quiz",
+      "tonePrompt": "请用温柔亲切、鼓励互动、带有生动拟声词表现力的中文大姐姐女声朗读以下儿童反馈：",
+      "text": "好危险！举太高头重脚轻，一拐弯就容易歪倒啦！",
+      "outFile": "voice/kid_quiz_loa_belly_kid_bad.m4a",
+      "source": "src/ui/kidCardsData.js"
+    },
+    {
+      "id": "kid_card_loa_vrun_kid",
+      "key": "kid:card:loa_vrun_kid",
+      "category": "kid_card",
+      "tonePrompt": "请用温柔亲切、充满童趣和画面感的中文大姐姐女声朗读以下儿童科普台词，把拟声词读得生动活泼：",
+      "text": "咻咻咻！铲满一斗土，一边倒车一边拐弯，走出漂亮的V字小路线，一次就把土送到卡车旁！",
+      "outFile": "voice/kid_card_loa_vrun_kid.m4a",
+      "source": "src/ui/kidCardsData.js"
+    },
+    {
+      "id": "kid_quiz_loa_vrun_kid_ok",
+      "key": "kid:quiz:loa_vrun_kid:ok",
+      "category": "kid_quiz",
+      "tonePrompt": "请用温柔亲切、鼓励互动、带有生动拟声词表现力的中文大姐姐女声朗读以下儿童反馈：",
+      "text": "答对啦！倒车顺便拐弯走V字，不绕远路效率最高！",
+      "outFile": "voice/kid_quiz_loa_vrun_kid_ok.m4a",
+      "source": "src/ui/kidCardsData.js"
+    },
+    {
+      "id": "kid_quiz_loa_vrun_kid_bad",
+      "key": "kid:quiz:loa_vrun_kid:bad",
+      "category": "kid_quiz",
+      "tonePrompt": "请用温柔亲切、鼓励互动、带有生动拟声词表现力的中文大姐姐女声朗读以下儿童反馈：",
+      "text": "那样要多跑好多路，既费油又耽误工期哦！",
+      "outFile": "voice/kid_quiz_loa_vrun_kid_bad.m4a",
+      "source": "src/ui/kidCardsData.js"
+    },
+    {
+      "id": "kid_card_drl_sand_kid",
+      "key": "kid:card:drl_sand_kid",
+      "category": "kid_card",
+      "tonePrompt": "请用温柔亲切、充满童趣和画面感的中文大姐姐女声朗读以下儿童科普台词，把拟声词读得生动活泼：",
+      "text": "嗡嗡嗡！沙子宝宝最怕震动啦，旋挖钻机在沙层里要轻手轻脚快转慢进，洞壁才不会哗啦塌掉！",
+      "outFile": "voice/kid_card_drl_sand_kid.m4a",
+      "source": "src/ui/kidCardsData.js"
+    },
+    {
+      "id": "kid_quiz_drl_sand_kid_ok",
+      "key": "kid:quiz:drl_sand_kid:ok",
+      "category": "kid_quiz",
+      "tonePrompt": "请用温柔亲切、鼓励互动、带有生动拟声词表现力的中文大姐姐女声朗读以下儿童反馈：",
+      "text": "答对啦！温柔下钻才不会把松散的沙壁震塌！",
+      "outFile": "voice/kid_quiz_drl_sand_kid_ok.m4a",
+      "source": "src/ui/kidCardsData.js"
+    },
+    {
+      "id": "kid_quiz_drl_sand_kid_bad",
+      "key": "kid:quiz:drl_sand_kid:bad",
+      "category": "kid_quiz",
+      "tonePrompt": "请用温柔亲切、鼓励互动、带有生动拟声词表现力的中文大姐姐女声朗读以下儿童反馈：",
+      "text": "不好啦！猛压猛冲会把沙子震散，洞壁就塌掉啦！",
+      "outFile": "voice/kid_quiz_drl_sand_kid_bad.m4a",
+      "source": "src/ui/kidCardsData.js"
+    },
+    {
+      "id": "kid_card_drl_collar_kid",
+      "key": "kid:card:drl_collar_kid",
+      "category": "kid_card",
+      "tonePrompt": "请用温柔亲切、充满童趣和画面感的中文大姐姐女声朗读以下儿童科普台词，把拟声词读得生动活泼：",
+      "text": "叮当叮当！先把大钢护筒像小帽子一样套在洞口，外面的泥土掉不进来，钻杆就能直直往下钻！",
+      "outFile": "voice/kid_card_drl_collar_kid.m4a",
+      "source": "src/ui/kidCardsData.js"
+    },
+    {
+      "id": "kid_quiz_drl_collar_kid_ok",
+      "key": "kid:quiz:drl_collar_kid:ok",
+      "category": "kid_quiz",
+      "tonePrompt": "请用温柔亲切、鼓励互动、带有生动拟声词表现力的中文大姐姐女声朗读以下儿童反馈：",
+      "text": "真棒！钢护筒就像小盾牌，稳稳护住洞口边缘！",
+      "outFile": "voice/kid_quiz_drl_collar_kid_ok.m4a",
+      "source": "src/ui/kidCardsData.js"
+    },
+    {
+      "id": "kid_quiz_drl_collar_kid_bad",
+      "key": "kid:quiz:drl_collar_kid:bad",
+      "category": "kid_quiz",
+      "tonePrompt": "请用温柔亲切、鼓励互动、带有生动拟声词表现力的中文大姐姐女声朗读以下儿童反馈：",
+      "text": "哈哈不是遮太阳哦，它是用来挡住洞口松土防塌的！",
+      "outFile": "voice/kid_quiz_drl_collar_kid_bad.m4a",
+      "source": "src/ui/kidCardsData.js"
+    },
+    {
+      "id": "kid_card_drl_lift_kid",
+      "key": "kid:card:drl_lift_kid",
+      "category": "kid_card",
+      "tonePrompt": "请用温柔亲切、充满童趣和画面感的中文大姐姐女声朗读以下儿童科普台词，把拟声词读得生动活泼：",
+      "text": "呼噜呼噜！钻斗的肚子吃饱泥巴啦，赶紧提上来倒干净再下去钻，才不会被泥渣卡住哦！",
+      "outFile": "voice/kid_card_drl_lift_kid.m4a",
+      "source": "src/ui/kidCardsData.js"
+    },
+    {
+      "id": "kid_quiz_drl_lift_kid_ok",
+      "key": "kid:quiz:drl_lift_kid:ok",
+      "category": "kid_quiz",
+      "tonePrompt": "请用温柔亲切、鼓励互动、带有生动拟声词表现力的中文大姐姐女声朗读以下儿童反馈：",
+      "text": "答对啦！分段提钻倒渣，洞才能钻得又直又深！",
+      "outFile": "voice/kid_quiz_drl_lift_kid_ok.m4a",
+      "source": "src/ui/kidCardsData.js"
+    },
+    {
+      "id": "kid_quiz_drl_lift_kid_bad",
+      "key": "kid:quiz:drl_lift_kid:bad",
+      "category": "kid_quiz",
+      "tonePrompt": "请用温柔亲切、鼓励互动、带有生动拟声词表现力的中文大姐姐女声朗读以下儿童反馈：",
+      "text": "泥巴挤满钻斗会堵住，硬压会把钻头卡在洞里哦！",
+      "outFile": "voice/kid_quiz_drl_lift_kid_bad.m4a",
+      "source": "src/ui/kidCardsData.js"
+    },
+    {
+      "id": "kid_card_gar_press_kid",
+      "key": "kid:card:gar_press_kid",
+      "category": "kid_card",
+      "tonePrompt": "请用温柔亲切、充满童趣和画面感的中文大姐姐女声朗读以下儿童科普台词，把拟声词读得生动活泼：",
+      "text": "吱——哐当！垃圾车肚子里的大推板用力一挤，蓬松的纸箱变扁扁，一车能装两倍那么多！",
+      "outFile": "voice/kid_card_gar_press_kid.m4a",
+      "source": "src/ui/kidCardsData.js"
+    },
+    {
+      "id": "kid_quiz_gar_press_kid_ok",
+      "key": "kid:quiz:gar_press_kid:ok",
+      "category": "kid_quiz",
+      "tonePrompt": "请用温柔亲切、鼓励互动、带有生动拟声词表现力的中文大姐姐女声朗读以下儿童反馈：",
+      "text": "答对啦！推板把垃圾压得越紧实，装得才真多！",
+      "outFile": "voice/kid_quiz_gar_press_kid_ok.m4a",
+      "source": "src/ui/kidCardsData.js"
+    },
+    {
+      "id": "kid_quiz_gar_press_kid_bad",
+      "key": "kid:quiz:gar_press_kid:bad",
+      "category": "kid_quiz",
+      "tonePrompt": "请用温柔亲切、鼓励互动、带有生动拟声词表现力的中文大姐姐女声朗读以下儿童反馈：",
+      "text": "不对哦，料斗口堆着其实里面可能还松松空空的呢！",
+      "outFile": "voice/kid_quiz_gar_press_kid_bad.m4a",
+      "source": "src/ui/kidCardsData.js"
+    },
+    {
+      "id": "kid_card_gar_box_kid",
+      "key": "kid:card:gar_box_kid",
+      "category": "kid_card",
+      "tonePrompt": "请用温柔亲切、充满童趣和画面感的中文大姐姐女声朗读以下儿童科普台词，把拟声词读得生动活泼：",
+      "text": "嘀嘀！垃圾车的大铁肚子有一排结实的铁肋骨，还有紧紧的密封条，污水一滴也不会漏出来！",
+      "outFile": "voice/kid_card_gar_box_kid.m4a",
+      "source": "src/ui/kidCardsData.js"
+    },
+    {
+      "id": "kid_quiz_gar_box_kid_ok",
+      "key": "kid:quiz:gar_box_kid:ok",
+      "category": "kid_quiz",
+      "tonePrompt": "请用温柔亲切、鼓励互动、带有生动拟声词表现力的中文大姐姐女声朗读以下儿童反馈：",
+      "text": "太聪明啦！既不怕垃圾撑鼓车厢，又能保持马路干净！",
+      "outFile": "voice/kid_quiz_gar_box_kid_ok.m4a",
+      "source": "src/ui/kidCardsData.js"
+    },
+    {
+      "id": "kid_quiz_gar_box_kid_bad",
+      "key": "kid:quiz:gar_box_kid:bad",
+      "category": "kid_quiz",
+      "tonePrompt": "请用温柔亲切、鼓励互动、带有生动拟声词表现力的中文大姐姐女声朗读以下儿童反馈：",
+      "text": "才不是装饰呢，它们要扛住压扁垃圾的巨大推力！",
+      "outFile": "voice/kid_quiz_gar_box_kid_bad.m4a",
+      "source": "src/ui/kidCardsData.js"
+    },
+    {
+      "id": "kid_card_gar_brake_kid",
+      "key": "kid:card:gar_brake_kid",
+      "category": "kid_card",
+      "tonePrompt": "请用温柔亲切、充满童趣和画面感的中文大姐姐女声朗读以下儿童科普台词，把拟声词读得生动活泼：",
+      "text": "呜——嘀！垃圾车吃饱肚子变得好重好重，向前滑的冲劲大，路口要提前轻轻踩刹车！",
+      "outFile": "voice/kid_card_gar_brake_kid.m4a",
+      "source": "src/ui/kidCardsData.js"
+    },
+    {
+      "id": "kid_quiz_gar_brake_kid_ok",
+      "key": "kid:quiz:gar_brake_kid:ok",
+      "category": "kid_quiz",
+      "tonePrompt": "请用温柔亲切、鼓励互动、带有生动拟声词表现力的中文大姐姐女声朗读以下儿童反馈：",
+      "text": "答对啦！车越重越难一下子停稳，提前刹车最安全！",
+      "outFile": "voice/kid_quiz_gar_brake_kid_ok.m4a",
+      "source": "src/ui/kidCardsData.js"
+    },
+    {
+      "id": "kid_quiz_gar_brake_kid_bad",
+      "key": "kid:quiz:gar_brake_kid:bad",
+      "category": "kid_quiz",
+      "tonePrompt": "请用温柔亲切、鼓励互动、带有生动拟声词表现力的中文大姐姐女声朗读以下儿童反馈：",
+      "text": "危险哦！重车冲劲大，急刹车要滑出好远才停得住！",
+      "outFile": "voice/kid_quiz_gar_brake_kid_bad.m4a",
+      "source": "src/ui/kidCardsData.js"
+    },
+    {
+      "id": "kid_card_rol_vib_kid",
+      "key": "kid:card:rol_vib_kid",
+      "category": "kid_card",
+      "tonePrompt": "请用温柔亲切、充满童趣和画面感的中文大姐姐女声朗读以下儿童科普台词，把拟声词读得生动活泼：",
+      "text": "咚咚嗡嗡！压路机的大铁轮边滚边跳舞震动，松松的泥土石子吓得赶紧挤在一起变紧实！",
+      "outFile": "voice/kid_card_rol_vib_kid.m4a",
+      "source": "src/ui/kidCardsData.js"
+    },
+    {
+      "id": "kid_quiz_rol_vib_kid_ok",
+      "key": "kid:quiz:rol_vib_kid:ok",
+      "category": "kid_quiz",
+      "tonePrompt": "请用温柔亲切、鼓励互动、带有生动拟声词表现力的中文大姐姐女声朗读以下儿童反馈：",
+      "text": "答对啦！慢行加上震动，土石颗粒才能震实压紧！",
+      "outFile": "voice/kid_quiz_rol_vib_kid_ok.m4a",
+      "source": "src/ui/kidCardsData.js"
+    },
+    {
+      "id": "kid_quiz_rol_vib_kid_bad",
+      "key": "kid:quiz:rol_vib_kid:bad",
+      "category": "kid_quiz",
+      "tonePrompt": "请用温柔亲切、鼓励互动、带有生动拟声词表现力的中文大姐姐女声朗读以下儿童反馈：",
+      "text": "跑太快轮子一晃而过，底下的泥土还是松松的哦！",
+      "outFile": "voice/kid_quiz_rol_vib_kid_bad.m4a",
+      "source": "src/ui/kidCardsData.js"
+    },
+    {
+      "id": "kid_card_rol_cushion_kid",
+      "key": "kid:card:rol_cushion_kid",
+      "category": "kid_card",
+      "tonePrompt": "请用温柔亲切、充满童趣和画面感的中文大姐姐女声朗读以下儿童科普台词，把拟声词读得生动活泼：",
+      "text": "嗡嗡嗡！前面大铁轮抖得像打鼓，幸好驾驶室下面垫了软软橡胶块，司机叔叔一点也不晕！",
+      "outFile": "voice/kid_card_rol_cushion_kid.m4a",
+      "source": "src/ui/kidCardsData.js"
+    },
+    {
+      "id": "kid_quiz_rol_cushion_kid_ok",
+      "key": "kid:quiz:rol_cushion_kid:ok",
+      "category": "kid_quiz",
+      "tonePrompt": "请用温柔亲切、鼓励互动、带有生动拟声词表现力的中文大姐姐女声朗读以下儿童反馈：",
+      "text": "真棒！软软的橡胶垫把震动吸收掉，只让前轮震泥土！",
+      "outFile": "voice/kid_quiz_rol_cushion_kid_ok.m4a",
+      "source": "src/ui/kidCardsData.js"
+    },
+    {
+      "id": "kid_quiz_rol_cushion_kid_bad",
+      "key": "kid:quiz:rol_cushion_kid:bad",
+      "category": "kid_quiz",
+      "tonePrompt": "请用温柔亲切、鼓励互动、带有生动拟声词表现力的中文大姐姐女声朗读以下儿童反馈：",
+      "text": "靠的是车架间的橡胶减震块，把前轮震动隔离开啦！",
+      "outFile": "voice/kid_quiz_rol_cushion_kid_bad.m4a",
+      "source": "src/ui/kidCardsData.js"
+    },
+    {
+      "id": "kid_card_rol_crack_kid",
+      "key": "kid:card:rol_crack_kid",
+      "category": "kid_card",
+      "tonePrompt": "请用温柔亲切、充满童趣和画面感的中文大姐姐女声朗读以下儿童科普台词，把拟声词读得生动活泼：",
+      "text": "咔嚓！哎呀呀，地面已经硬邦邦啦，再压下去就会像饼干一样碎裂开，压够遍数就停手！",
+      "outFile": "voice/kid_card_rol_crack_kid.m4a",
+      "source": "src/ui/kidCardsData.js"
+    },
+    {
+      "id": "kid_quiz_rol_crack_kid_ok",
+      "key": "kid:quiz:rol_crack_kid:ok",
+      "category": "kid_quiz",
+      "tonePrompt": "请用温柔亲切、鼓励互动、带有生动拟声词表现力的中文大姐姐女声朗读以下儿童反馈：",
+      "text": "答对啦！过犹不及，达到标准遍数就换下一条道！",
+      "outFile": "voice/kid_quiz_rol_crack_kid_ok.m4a",
+      "source": "src/ui/kidCardsData.js"
+    },
+    {
+      "id": "kid_quiz_rol_crack_kid_bad",
+      "key": "kid:quiz:rol_crack_kid:bad",
+      "category": "kid_quiz",
+      "tonePrompt": "请用温柔亲切、鼓励互动、带有生动拟声词表现力的中文大姐姐女声朗读以下儿童反馈：",
+      "text": "错啦！压过头会把石子挤碎，地面反倒开裂不能用！",
+      "outFile": "voice/kid_quiz_rol_crack_kid_bad.m4a",
+      "source": "src/ui/kidCardsData.js"
+    },
+    {
+      "id": "kid_card_crn_melon_kid",
+      "key": "kid:card:crn_melon_kid",
+      "category": "kid_card",
+      "tonePrompt": "请用温柔亲切、充满童趣和画面感的中文大姐姐女声朗读以下儿童科普台词，把拟声词读得生动活泼：",
+      "text": "哎哟喂！胳膊伸直拎西瓜好重呀！大吊车吊臂伸得越远，能吊的重量就变得越轻越容易倾倒！",
+      "outFile": "voice/kid_card_crn_melon_kid.m4a",
+      "source": "src/ui/kidCardsData.js"
+    },
+    {
+      "id": "kid_quiz_crn_melon_kid_ok",
+      "key": "kid:quiz:crn_melon_kid:ok",
+      "category": "kid_quiz",
+      "tonePrompt": "请用温柔亲切、鼓励互动、带有生动拟声词表现力的中文大姐姐女声朗读以下儿童反馈：",
+      "text": "答对啦！离得越近吊臂越省力，能吊起来的重量越大！",
+      "outFile": "voice/kid_quiz_crn_melon_kid_ok.m4a",
+      "source": "src/ui/kidCardsData.js"
+    },
+    {
+      "id": "kid_quiz_crn_melon_kid_bad",
+      "key": "kid:quiz:crn_melon_kid:bad",
+      "category": "kid_quiz",
+      "tonePrompt": "请用温柔亲切、鼓励互动、带有生动拟声词表现力的中文大姐姐女声朗读以下儿童反馈：",
+      "text": "太远啦！吊臂伸越远能吊越轻，硬吊会翘尾巴翻车！",
+      "outFile": "voice/kid_quiz_crn_melon_kid_bad.m4a",
+      "source": "src/ui/kidCardsData.js"
+    },
+    {
+      "id": "kid_card_crn_legs_kid",
+      "key": "kid:card:crn_legs_kid",
+      "category": "kid_card",
+      "tonePrompt": "请用温柔亲切、充满童趣和画面感的中文大姐姐女声朗读以下儿童科普台词，把拟声词读得生动活泼：",
+      "text": "呼呼！伸直胳膊拎大西瓜好重呀！大吊车干活前先咔嗒撑好四条大铁腿，稳稳当当不摔倒！",
+      "outFile": "voice/kid_card_crn_legs_kid.m4a",
+      "source": "src/ui/kidCardsData.js"
+    },
+    {
+      "id": "kid_quiz_crn_legs_kid_ok",
+      "key": "kid:quiz:crn_legs_kid:ok",
+      "category": "kid_quiz",
+      "tonePrompt": "请用温柔亲切、鼓励互动、带有生动拟声词表现力的中文大姐姐女声朗读以下儿童反馈：",
+      "text": "太棒了！四条大铁腿撑开后，大吊车稳如泰山！",
+      "outFile": "voice/kid_quiz_crn_legs_kid_ok.m4a",
+      "source": "src/ui/kidCardsData.js"
+    },
+    {
+      "id": "kid_quiz_crn_legs_kid_bad",
+      "key": "kid:quiz:crn_legs_kid:bad",
+      "category": "kid_quiz",
+      "tonePrompt": "请用温柔亲切、鼓励互动、带有生动拟声词表现力的中文大姐姐女声朗读以下儿童反馈：",
+      "text": "危险哦！只靠轮胎撑不住，容易向一边歪倒！",
+      "outFile": "voice/kid_quiz_crn_legs_kid_bad.m4a",
+      "source": "src/ui/kidCardsData.js"
+    },
+    {
+      "id": "kid_card_crn_sway_kid",
+      "key": "kid:card:crn_sway_kid",
+      "category": "kid_card",
+      "tonePrompt": "请用温柔亲切、充满童趣和画面感的中文大姐姐女声朗读以下儿童科普台词，把拟声词读得生动活泼：",
+      "text": "呼——晃晃！吊钩下面的大钢梁像荡秋千，大吊车要轻轻启动、慢慢刹车，等它不晃再放下！",
+      "outFile": "voice/kid_card_crn_sway_kid.m4a",
+      "source": "src/ui/kidCardsData.js"
+    },
+    {
+      "id": "kid_quiz_crn_sway_kid_ok",
+      "key": "kid:quiz:crn_sway_kid:ok",
+      "category": "kid_quiz",
+      "tonePrompt": "请用温柔亲切、鼓励互动、带有生动拟声词表现力的中文大姐姐女声朗读以下儿童反馈：",
+      "text": "真厉害！慢起慢停不急刹，钢梁才会乖乖稳稳落位！",
+      "outFile": "voice/kid_quiz_crn_sway_kid_ok.m4a",
+      "source": "src/ui/kidCardsData.js"
+    },
+    {
+      "id": "kid_quiz_crn_sway_kid_bad",
+      "key": "kid:quiz:crn_sway_kid:bad",
+      "category": "kid_quiz",
+      "tonePrompt": "请用温柔亲切、鼓励互动、带有生动拟声词表现力的中文大姐姐女声朗读以下儿童反馈：",
+      "text": "不好！急刹车会让重物剧烈摆动，容易撞坏东西哦！",
+      "outFile": "voice/kid_quiz_crn_sway_kid_bad.m4a",
+      "source": "src/ui/kidCardsData.js"
+    },
+    {
+      "id": "kid_card_mix_drum_kid",
+      "key": "kid:card:mix_drum_kid",
+      "category": "kid_card",
+      "tonePrompt": "请用温柔亲切、充满童趣和画面感的中文大姐姐女声朗读以下儿童科普台词，把拟声词读得生动活泼：",
+      "text": "呼噜呼噜转圈圈！搅拌车背着大梨子罐子一直滚呀滚，水泥沙子才会乖乖不结块！",
+      "outFile": "voice/kid_card_mix_drum_kid.m4a",
+      "source": "src/ui/kidCardsData.js"
+    },
+    {
+      "id": "kid_quiz_mix_drum_kid_ok",
+      "key": "kid:quiz:mix_drum_kid:ok",
+      "category": "kid_quiz",
+      "tonePrompt": "请用温柔亲切、鼓励互动、带有生动拟声词表现力的中文大姐姐女声朗读以下儿童反馈：",
+      "text": "答对啦！不停地慢慢转动，混凝土就能一直保持湿润均匀！",
+      "outFile": "voice/kid_quiz_mix_drum_kid_ok.m4a",
+      "source": "src/ui/kidCardsData.js"
+    },
+    {
+      "id": "kid_quiz_mix_drum_kid_bad",
+      "key": "kid:quiz:mix_drum_kid:bad",
+      "category": "kid_quiz",
+      "tonePrompt": "请用温柔亲切、鼓励互动、带有生动拟声词表现力的中文大姐姐女声朗读以下儿童反馈：",
+      "text": "不是哦，如果停下来太久，水泥在罐子里结成石头就倒不出来啦！",
+      "outFile": "voice/kid_quiz_mix_drum_kid_bad.m4a",
+      "source": "src/ui/kidCardsData.js"
+    },
+    {
+      "id": "kid_card_mix_reverse_kid",
+      "key": "kid:card:mix_reverse_kid",
+      "category": "kid_card",
+      "tonePrompt": "请用温柔亲切、充满童趣和画面感的中文大姐姐女声朗读以下儿童科普台词，把拟声词读得生动活泼：",
+      "text": "咔哒换方向！罐子正着转在里面炒菜拌匀，倒着转就把水泥糊糊沿着螺旋楼梯吐出来啦！",
+      "outFile": "voice/kid_card_mix_reverse_kid.m4a",
+      "source": "src/ui/kidCardsData.js"
+    },
+    {
+      "id": "kid_quiz_mix_reverse_kid_ok",
+      "key": "kid:quiz:mix_reverse_kid:ok",
+      "category": "kid_quiz",
+      "tonePrompt": "请用温柔亲切、鼓励互动、带有生动拟声词表现力的中文大姐姐女声朗读以下儿童反馈：",
+      "text": "太聪明了！正转往里拌，反转往外送，像拧螺丝一样神奇！",
+      "outFile": "voice/kid_quiz_mix_reverse_kid_ok.m4a",
+      "source": "src/ui/kidCardsData.js"
+    },
+    {
+      "id": "kid_quiz_mix_reverse_kid_bad",
+      "key": "kid:quiz:mix_reverse_kid:bad",
+      "category": "kid_quiz",
+      "tonePrompt": "请用温柔亲切、鼓励互动、带有生动拟声词表现力的中文大姐姐女声朗读以下儿童反馈：",
+      "text": "不对哦，螺旋叶片只有倒着转才能把深处的混凝土推出来！",
+      "outFile": "voice/kid_quiz_mix_reverse_kid_bad.m4a",
+      "source": "src/ui/kidCardsData.js"
+    },
+    {
+      "id": "kid_card_mix_chute_kid",
+      "key": "kid:card:mix_chute_kid",
+      "category": "kid_card",
+      "tonePrompt": "请用温柔亲切、充满童趣和画面感的中文大姐姐女声朗读以下儿童科普台词，把拟声词读得生动活泼：",
+      "text": "哗啦啦——搅拌车伸出长长铁滑梯，左右摆一摆，稳稳把灰灰的水泥送进地基里！",
+      "outFile": "voice/kid_card_mix_chute_kid.m4a",
+      "source": "src/ui/kidCardsData.js"
+    },
+    {
+      "id": "kid_quiz_mix_chute_kid_ok",
+      "key": "kid:quiz:mix_chute_kid:ok",
+      "category": "kid_quiz",
+      "tonePrompt": "请用温柔亲切、鼓励互动、带有生动拟声词表现力的中文大姐姐女声朗读以下儿童反馈：",
+      "text": "答对啦！洗干净才不会留下一层硬硬的水泥壳！",
+      "outFile": "voice/kid_quiz_mix_chute_kid_ok.m4a",
+      "source": "src/ui/kidCardsData.js"
+    },
+    {
+      "id": "kid_quiz_mix_chute_kid_bad",
+      "key": "kid:quiz:mix_chute_kid:bad",
+      "category": "kid_quiz",
+      "tonePrompt": "请用温柔亲切、鼓励互动、带有生动拟声词表现力的中文大姐姐女声朗读以下儿童反馈：",
+      "text": "小水箱的水最主要用来冲洗搅拌罐和卸料滑梯哦！",
+      "outFile": "voice/kid_quiz_mix_chute_kid_bad.m4a",
+      "source": "src/ui/kidCardsData.js"
+    },
+    {
+      "id": "kid_card_dmp_hoist_kid",
+      "key": "kid:card:dmp_hoist_kid",
+      "category": "kid_card",
+      "tonePrompt": "请用温柔亲切、充满童趣和画面感的中文大姐姐女声朗读以下儿童科普台词，把拟声词读得生动活泼：",
+      "text": "嘶——呼！大运沙车肚子下面的铁柱子一节节顶高，整车金黄沙子哗啦啦滑下大斜坡！",
+      "outFile": "voice/kid_card_dmp_hoist_kid.m4a",
+      "source": "src/ui/kidCardsData.js"
+    },
+    {
+      "id": "kid_quiz_dmp_hoist_kid_ok",
+      "key": "kid:quiz:dmp_hoist_kid:ok",
+      "category": "kid_quiz",
+      "tonePrompt": "请用温柔亲切、鼓励互动、带有生动拟声词表现力的中文大姐姐女声朗读以下儿童反馈：",
+      "text": "答对啦！货斗翘成大斜坡，沙子一下就滑光光！",
+      "outFile": "voice/kid_quiz_dmp_hoist_kid_ok.m4a",
+      "source": "src/ui/kidCardsData.js"
+    },
+    {
+      "id": "kid_quiz_dmp_hoist_kid_bad",
+      "key": "kid:quiz:dmp_hoist_kid:bad",
+      "category": "kid_quiz",
+      "tonePrompt": "请用温柔亲切、鼓励互动、带有生动拟声词表现力的中文大姐姐女声朗读以下儿童反馈：",
+      "text": "那也太累啦！运沙车靠大力举升油缸一秒变大滑梯！",
+      "outFile": "voice/kid_quiz_dmp_hoist_kid_bad.m4a",
+      "source": "src/ui/kidCardsData.js"
+    },
+    {
+      "id": "kid_card_dmp_slope_kid",
+      "key": "kid:card:dmp_slope_kid",
+      "category": "kid_card",
+      "tonePrompt": "请用温柔亲切、充满童趣和画面感的中文大姐姐女声朗读以下儿童科普台词，把拟声词读得生动活泼：",
+      "text": "哎呀小心！把大货斗高高举起来时千万不要快速拐弯，停在平地上才不会侧倒哦！",
+      "outFile": "voice/kid_card_dmp_slope_kid.m4a",
+      "source": "src/ui/kidCardsData.js"
+    },
+    {
+      "id": "kid_quiz_dmp_slope_kid_ok",
+      "key": "kid:quiz:dmp_slope_kid:ok",
+      "category": "kid_quiz",
+      "tonePrompt": "请用温柔亲切、鼓励互动、带有生动拟声词表现力的中文大姐姐女声朗读以下儿童反馈：",
+      "text": "真棒！平地停稳再举斗，倒完降下再开车，最稳最安全！",
+      "outFile": "voice/kid_quiz_dmp_slope_kid_ok.m4a",
+      "source": "src/ui/kidCardsData.js"
+    },
+    {
+      "id": "kid_quiz_dmp_slope_kid_bad",
+      "key": "kid:quiz:dmp_slope_kid:bad",
+      "category": "kid_quiz",
+      "tonePrompt": "请用温柔亲切、鼓励互动、带有生动拟声词表现力的中文大姐姐女声朗读以下儿童反馈：",
+      "text": "好危险！高高举起时重心偏高，急转弯容易翻车哦！",
+      "outFile": "voice/kid_quiz_dmp_slope_kid_bad.m4a",
+      "source": "src/ui/kidCardsData.js"
+    },
+    {
+      "id": "kid_card_dmp_relay_kid",
+      "key": "kid:card:dmp_relay_kid",
+      "category": "kid_card",
+      "tonePrompt": "请用温柔亲切、充满童趣和画面感的中文大姐姐女声朗读以下儿童科普台词，把拟声词读得生动活泼：",
+      "text": "嘀嘀！装载机哥哥舀一斗，运沙车大肚皮装满满，一起接力铺好超市门口大广场！",
+      "outFile": "voice/kid_card_dmp_relay_kid.m4a",
+      "source": "src/ui/kidCardsData.js"
+    },
+    {
+      "id": "kid_quiz_dmp_relay_kid_ok",
+      "key": "kid:quiz:dmp_relay_kid:ok",
+      "category": "kid_quiz",
+      "tonePrompt": "请用温柔亲切、鼓励互动、带有生动拟声词表现力的中文大姐姐女声朗读以下儿童反馈：",
+      "text": "答对啦！像头盔一样护住车顶，装沙石时超安心！",
+      "outFile": "voice/kid_quiz_dmp_relay_kid_ok.m4a",
+      "source": "src/ui/kidCardsData.js"
+    },
+    {
+      "id": "kid_quiz_dmp_relay_kid_bad",
+      "key": "kid:quiz:dmp_relay_kid:bad",
+      "category": "kid_quiz",
+      "tonePrompt": "请用温柔亲切、鼓励互动、带有生动拟声词表现力的中文大姐姐女声朗读以下儿童反馈：",
+      "text": "不对哦，那是结实的防砸铁盾牌，用来保护驾驶室安全！",
+      "outFile": "voice/kid_quiz_dmp_relay_kid_bad.m4a",
+      "source": "src/ui/kidCardsData.js"
+    },
+    {
+      "id": "kid_lab_exc_safe",
+      "key": "kid:lab:exc:safe",
+      "category": "kid_card",
+      "tonePrompt": "请用温柔亲切、充满童趣和画面感的中文大姐姐女声朗读以下儿童科普台词，把拟声词读得生动活泼：",
+      "text": "挖土伸出3.6米，弯起胳膊大力挖土，力气足足的！",
+      "outFile": "voice/kid_lab_exc_safe.m4a",
+      "source": "src/ui/kidLabs.js",
+      "fallback": true,
+      "sampleValue": 3.6
+    },
+    {
+      "id": "kid_lab_exc_warn",
+      "key": "kid:lab:exc:warn",
+      "category": "kid_quiz",
+      "tonePrompt": "请用温柔亲切、鼓励互动、带有生动拟声词表现力的中文大姐姐女声朗读以下儿童反馈：",
+      "text": "伸到4.2米啦，胳膊伸远力气变小，有点晃晃悠悠咯！",
+      "outFile": "voice/kid_lab_exc_warn.m4a",
+      "source": "src/ui/kidLabs.js",
+      "fallback": true,
+      "sampleValue": 4.2
+    },
+    {
+      "id": "kid_lab_exc_danger",
+      "key": "kid:lab:exc:danger",
+      "category": "kid_quiz",
+      "tonePrompt": "请用温柔亲切、鼓励互动、带有生动拟声词表现力的中文大姐姐女声朗读以下儿童反馈：",
+      "text": "哎呀！伸到5米太远啦，快停下，伸太远挖不动啦！",
+      "outFile": "voice/kid_lab_exc_danger.m4a",
+      "source": "src/ui/kidLabs.js",
+      "fallback": true,
+      "sampleValue": 5
+    },
+    {
+      "id": "kid_lab_loa_safe",
+      "key": "kid:lab:loa:safe",
+      "category": "kid_card",
+      "tonePrompt": "请用温柔亲切、充满童趣和画面感的中文大姐姐女声朗读以下儿童科普台词，把拟声词读得生动活泼：",
+      "text": "铲斗举在1.4米低低抱着，重心稳稳的，跑起来超安心！",
+      "outFile": "voice/kid_lab_loa_safe.m4a",
+      "source": "src/ui/kidLabs.js",
+      "fallback": true,
+      "sampleValue": 1.4
+    },
+    {
+      "id": "kid_lab_loa_warn",
+      "key": "kid:lab:loa:warn",
+      "category": "kid_quiz",
+      "tonePrompt": "请用温柔亲切、鼓励互动、带有生动拟声词表现力的中文大姐姐女声朗读以下儿童反馈：",
+      "text": "铲斗举到2米有点高啦，车子晃晃悠悠要慢点开哦！",
+      "outFile": "voice/kid_lab_loa_warn.m4a",
+      "source": "src/ui/kidLabs.js",
+      "fallback": true,
+      "sampleValue": 2
+    },
+    {
+      "id": "kid_lab_loa_danger",
+      "key": "kid:lab:loa:danger",
+      "category": "kid_quiz",
+      "tonePrompt": "请用温柔亲切、鼓励互动、带有生动拟声词表现力的中文大姐姐女声朗读以下儿童反馈：",
+      "text": "快停下！铲斗举到3米太高啦，快放低抱在肚子前！",
+      "outFile": "voice/kid_lab_loa_danger.m4a",
+      "source": "src/ui/kidLabs.js",
+      "fallback": true,
+      "sampleValue": 3
+    },
+    {
+      "id": "kid_lab_drl_safe",
+      "key": "kid:lab:drl:safe",
+      "category": "kid_card",
+      "tonePrompt": "请用温柔亲切、充满童趣和画面感的中文大姐姐女声朗读以下儿童科普台词，把拟声词读得生动活泼：",
+      "text": "钻头每分钟转16圈，轻轻旋进沙层里，孔壁稳稳不塌方！",
+      "outFile": "voice/kid_lab_drl_safe.m4a",
+      "source": "src/ui/kidLabs.js",
+      "fallback": true,
+      "sampleValue": 16
+    },
+    {
+      "id": "kid_lab_drl_warn",
+      "key": "kid:lab:drl:warn",
+      "category": "kid_quiz",
+      "tonePrompt": "请用温柔亲切、鼓励互动、带有生动拟声词表现力的中文大姐姐女声朗读以下儿童反馈：",
+      "text": "转到22圈有点快啦，沙粒在晃动，小心别塌孔咯！",
+      "outFile": "voice/kid_lab_drl_warn.m4a",
+      "source": "src/ui/kidLabs.js",
+      "fallback": true,
+      "sampleValue": 22
+    },
+    {
+      "id": "kid_lab_drl_danger",
+      "key": "kid:lab:drl:danger",
+      "category": "kid_quiz",
+      "tonePrompt": "请用温柔亲切、鼓励互动、带有生动拟声词表现力的中文大姐姐女声朗读以下儿童反馈：",
+      "text": "快停下！转太快到30圈啦，沙子哗啦啦往下掉，要塌孔啦！",
+      "outFile": "voice/kid_lab_drl_danger.m4a",
+      "source": "src/ui/kidLabs.js",
+      "fallback": true,
+      "sampleValue": 30
+    },
+    {
+      "id": "kid_lab_gar_safe",
+      "key": "kid:lab:gar:safe",
+      "category": "kid_card",
+      "tonePrompt": "请用温柔亲切、充满童趣和画面感的中文大姐姐女声朗读以下儿童科普台词，把拟声词读得生动活泼：",
+      "text": "装进6方压扁垃圾，相当于原来12方，刹车距离8.7米稳稳停住！",
+      "outFile": "voice/kid_lab_gar_safe.m4a",
+      "source": "src/ui/kidLabs.js",
+      "fallback": true,
+      "sampleValue": 6
+    },
+    {
+      "id": "kid_lab_gar_warn",
+      "key": "kid:lab:gar:warn",
+      "category": "kid_quiz",
+      "tonePrompt": "请用温柔亲切、鼓励互动、带有生动拟声词表现力的中文大姐姐女声朗读以下儿童反馈：",
+      "text": "已经装了7.5方啦，车变重刹车需要9.8米，要提前踩刹车哦！",
+      "outFile": "voice/kid_lab_gar_warn.m4a",
+      "source": "src/ui/kidLabs.js",
+      "fallback": true,
+      "sampleValue": 7.5
+    },
+    {
+      "id": "kid_lab_gar_danger",
+      "key": "kid:lab:gar:danger",
+      "category": "kid_quiz",
+      "tonePrompt": "请用温柔亲切、鼓励互动、带有生动拟声词表现力的中文大姐姐女声朗读以下儿童反馈：",
+      "text": "快停下！装满10.5方太重啦，刹车要12.1米，千万早早减速！",
+      "outFile": "voice/kid_lab_gar_danger.m4a",
+      "source": "src/ui/kidLabs.js",
+      "fallback": true,
+      "sampleValue": 10.5
+    },
+    {
+      "id": "kid_lab_rol_safe",
+      "key": "kid:lab:rol:safe",
+      "category": "kid_card",
+      "tonePrompt": "请用温柔亲切、充满童趣和画面感的中文大姐姐女声朗读以下儿童科普台词，把拟声词读得生动活泼：",
+      "text": "已经压了4遍，密实度达到85%，路面平平光溜溜！",
+      "outFile": "voice/kid_lab_rol_safe.m4a",
+      "source": "src/ui/kidLabs.js",
+      "fallback": true,
+      "sampleValue": 4
+    },
+    {
+      "id": "kid_lab_rol_warn",
+      "key": "kid:lab:rol:warn",
+      "category": "kid_quiz",
+      "tonePrompt": "请用温柔亲切、鼓励互动、带有生动拟声词表现力的中文大姐姐女声朗读以下儿童反馈：",
+      "text": "压到第7遍啦，路面已经很紧实，再多压就要开裂咯！",
+      "outFile": "voice/kid_lab_rol_warn.m4a",
+      "source": "src/ui/kidLabs.js",
+      "fallback": true,
+      "sampleValue": 7
+    },
+    {
+      "id": "kid_lab_rol_danger",
+      "key": "kid:lab:rol:danger",
+      "category": "kid_quiz",
+      "tonePrompt": "请用温柔亲切、鼓励互动、带有生动拟声词表现力的中文大姐姐女声朗读以下儿童反馈：",
+      "text": "快停下！压到9遍过头啦，压太死会把路面震出裂缝！",
+      "outFile": "voice/kid_lab_rol_danger.m4a",
+      "source": "src/ui/kidLabs.js",
+      "fallback": true,
+      "sampleValue": 9
+    },
+    {
+      "id": "kid_lab_crn_safe",
+      "key": "kid:lab:crn:safe",
+      "category": "kid_card",
+      "tonePrompt": "请用温柔亲切、充满童趣和画面感的中文大姐姐女声朗读以下儿童科普台词，把拟声词读得生动活泼：",
+      "text": "胳膊伸出15米，大吊车站得稳稳的，轻松拎起大重物！",
+      "outFile": "voice/kid_lab_crn_safe.m4a",
+      "source": "src/ui/kidLabs.js",
+      "fallback": true,
+      "sampleValue": 15
+    },
+    {
+      "id": "kid_lab_crn_warn",
+      "key": "kid:lab:crn:warn",
+      "category": "kid_quiz",
+      "tonePrompt": "请用温柔亲切、鼓励互动、带有生动拟声词表现力的中文大姐姐女声朗读以下儿童反馈：",
+      "text": "胳膊伸到25米啦，大吊车有点晃晃悠悠，小心别再伸远咯！",
+      "outFile": "voice/kid_lab_crn_warn.m4a",
+      "source": "src/ui/kidLabs.js",
+      "fallback": true,
+      "sampleValue": 25
+    },
+    {
+      "id": "kid_lab_crn_danger",
+      "key": "kid:lab:crn:danger",
+      "category": "kid_quiz",
+      "tonePrompt": "请用温柔亲切、鼓励互动、带有生动拟声词表现力的中文大姐姐女声朗读以下儿童反馈：",
+      "text": "哎呀！胳膊伸到32米太远啦，快停下收回来，不然要往前栽倒啦！",
+      "outFile": "voice/kid_lab_crn_danger.m4a",
+      "source": "src/ui/kidLabs.js",
+      "fallback": true,
+      "sampleValue": 32
+    },
+    {
+      "id": "kid_lab_mix_safe",
+      "key": "kid:lab:mix:safe",
+      "category": "kid_card",
+      "tonePrompt": "请用温柔亲切、充满童趣和画面感的中文大姐姐女声朗读以下儿童科普台词，把拟声词读得生动活泼：",
+      "text": "才停转12分钟，混凝土还湿润顺滑，一浇就流进地基啦！",
+      "outFile": "voice/kid_lab_mix_safe.m4a",
+      "source": "src/ui/kidLabs.js",
+      "fallback": true,
+      "sampleValue": 12
+    },
+    {
+      "id": "kid_lab_mix_warn",
+      "key": "kid:lab:mix:warn",
+      "category": "kid_quiz",
+      "tonePrompt": "请用温柔亲切、鼓励互动、带有生动拟声词表现力的中文大姐姐女声朗读以下儿童反馈：",
+      "text": "停转24分钟有点变干稠啦，赶紧转起大梨子罐子拌一拌！",
+      "outFile": "voice/kid_lab_mix_warn.m4a",
+      "source": "src/ui/kidLabs.js",
+      "fallback": true,
+      "sampleValue": 24
+    },
+    {
+      "id": "kid_lab_mix_danger",
+      "key": "kid:lab:mix:danger",
+      "category": "kid_quiz",
+      "tonePrompt": "请用温柔亲切、鼓励互动、带有生动拟声词表现力的中文大姐姐女声朗读以下儿童反馈：",
+      "text": "快停下！停转48分钟水泥快结成大硬块啦，必须立刻高速搅拌！",
+      "outFile": "voice/kid_lab_mix_danger.m4a",
+      "source": "src/ui/kidLabs.js",
+      "fallback": true,
+      "sampleValue": 48
+    },
+    {
+      "id": "kid_lab_dmp_safe",
+      "key": "kid:lab:dmp:safe",
+      "category": "kid_card",
+      "tonePrompt": "请用温柔亲切、充满童趣和画面感的中文大姐姐女声朗读以下儿童科普台词，把拟声词读得生动活泼：",
+      "text": "货斗举到32度，站在平地上稳稳当当，金沙顺滑梯哗啦倒出来！",
+      "outFile": "voice/kid_lab_dmp_safe.m4a",
+      "source": "src/ui/kidLabs.js",
+      "fallback": true,
+      "sampleValue": 32
+    },
+    {
+      "id": "kid_lab_dmp_warn",
+      "key": "kid:lab:dmp:warn",
+      "category": "kid_quiz",
+      "tonePrompt": "请用温柔亲切、鼓励互动、带有生动拟声词表现力的中文大姐姐女声朗读以下儿童反馈：",
+      "text": "举到42度好高呀，千万别在斜坡或拐弯时继续往高顶哦！",
+      "outFile": "voice/kid_lab_dmp_warn.m4a",
+      "source": "src/ui/kidLabs.js",
+      "fallback": true,
+      "sampleValue": 42
+    },
+    {
+      "id": "kid_lab_dmp_danger",
+      "key": "kid:lab:dmp:danger",
+      "category": "kid_quiz",
+      "tonePrompt": "请用温柔亲切、鼓励互动、带有生动拟声词表现力的中文大姐姐女声朗读以下儿童反馈：",
+      "text": "快停下！举到50度太高太斜啦，头重脚轻要晃倒啦！",
+      "outFile": "voice/kid_lab_dmp_danger.m4a",
+      "source": "src/ui/kidLabs.js",
+      "fallback": true,
+      "sampleValue": 50
+    }
+  ]
+}

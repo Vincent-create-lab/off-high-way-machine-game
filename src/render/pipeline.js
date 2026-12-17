@@ -5,23 +5,59 @@ const RN_WEATHERS = ['sunny', 'dust', 'rain'];
 export const RN_QUALITY_TIERS = QUALITY_TIERS;
 
 const RN_VERT = 'varying vec2 vUv; void main(){ vUv = uv; gl_Position = vec4(position.xy, 0.0, 1.0); }';
+const RN_NORM_VERT = [
+  'varying vec3 vViewNormal;',
+  'varying float vViewZ;',
+  'void main(){',
+  '  #include <beginnormal_vertex>',
+  '  #include <defaultnormal_vertex>',
+  '  #include <begin_vertex>',
+  '  #include <project_vertex>',
+  '  vViewNormal = normalize(transformedNormal);',
+  '  vViewZ = -mvPosition.z;',
+  '}'
+].join('\n');
+const RN_NORM_FRAG = [
+  'varying vec3 vViewNormal;',
+  'varying float vViewZ;',
+  'void main(){',
+  '  gl_FragColor = vec4(normalize(vViewNormal) * 0.5 + 0.5, clamp(vViewZ / 240.0, 0.0, 1.0));',
+  '}'
+].join('\n');
 const RN_FRAG = [
-  'uniform sampler2D tDiffuse; uniform vec2 uInvRes; uniform vec3 uInk; uniform float uOutline;',
-  'varying vec2 vUv; float lum(vec3 c){ return dot(c, vec3(0.299, 0.587, 0.114)); }',
-  'void main(){ vec4 c = texture2D(tDiffuse, vUv);',
-  '  float cL = lum(texture2D(tDiffuse, vUv + vec2(-uInvRes.x, 0.0)).rgb), cR = lum(texture2D(tDiffuse, vUv + vec2(uInvRes.x, 0.0)).rgb);',
-  '  float cU = lum(texture2D(tDiffuse, vUv + vec2(0.0, uInvRes.y)).rgb), cD = lum(texture2D(tDiffuse, vUv + vec2(0.0, -uInvRes.y)).rgb);',
-  '  float edge = smoothstep(0.09, 0.28, abs(4.0 * lum(c.rgb) - cL - cR - cU - cD));',
-  '  vec3 lit = clamp(c.rgb * 1.15 + vec3(0.025), 0.0, 1.0);',
-  '  gl_FragColor = vec4(mix(lit, uInk, edge * 0.26 * uOutline), 1.0);',
+  'uniform sampler2D tDiffuse; uniform sampler2D tNormDepth; uniform vec2 uInvRes; uniform vec3 uInk; uniform float uOutline;',
+  'varying vec2 vUv;',
+  'float lum(vec3 c){ return dot(c, vec3(0.299, 0.587, 0.114)); }',
+  'vec3 sampleN(vec2 off){ return texture2D(tNormDepth, vUv + off * uInvRes).rgb * 2.0 - 1.0; }',
+  'float sampleD(vec2 off){ return texture2D(tNormDepth, vUv + off * uInvRes).a; }',
+  'void main(){',
+  '  vec4 c = texture2D(tDiffuse, vUv);',
+  '  vec3 nTL = sampleN(vec2(-1.0,  1.0)), nT = sampleN(vec2(0.0,  1.0)), nTR = sampleN(vec2(1.0,  1.0));',
+  '  vec3 nL  = sampleN(vec2(-1.0,  0.0)),                                 nR  = sampleN(vec2(1.0,  0.0));',
+  '  vec3 nBL = sampleN(vec2(-1.0, -1.0)), nB = sampleN(vec2(0.0, -1.0)), nBR = sampleN(vec2(1.0, -1.0));',
+  '  vec3 gx = (nTR + 2.0 * nR + nBR) - (nTL + 2.0 * nL + nBL);',
+  '  vec3 gy = (nBL + 2.0 * nB + nBR) - (nTL + 2.0 * nT + nTR);',
+  '  float normDiff = sqrt(dot(gx, gx) + dot(gy, gy)) * 0.25;',
+  '  float depthC = sampleD(vec2(0.0, 0.0));',
+  '  float dL = sampleD(vec2(-1.0, 0.0)), dR = sampleD(vec2(1.0, 0.0));',
+  '  float dU = sampleD(vec2(0.0, 1.0)),  dD = sampleD(vec2(0.0, -1.0));',
+  '  float depthLap = abs(4.0 * depthC - dL - dR - dU - dD);',
+  '  float edge = smoothstep(0.18, 0.45, max(smoothstep(0.28, 0.65, normDiff), smoothstep(0.032, 0.085, depthLap))) * (1.0 - smoothstep(0.35, 0.85, depthC));',
+  '  vec3 base = clamp(mix(vec3(lum(c.rgb)), c.rgb, 1.10), 0.0, 1.0);',
+  '  gl_FragColor = vec4(mix(base, uInk, edge * 0.42 * uOutline), 1.0);',
   '  #include <colorspace_fragment>',
   '}'
 ].join('\n');
 
+const RN_HIDE_NORM_NAMES = new Set([
+  'RN_WEATHER_FX', 'ENV_SKY', 'ENV_SUN_CORE', 'ENV_SUN_HALO', 'ENV_CLOUDS', 'SITE_ACTIVE_ZONE'
+]);
+
 const rnStdCache = new WeakMap();
 const rnSt = {
   mode: 'Sandbox', targetBlend: 0, blend: 0, weather: 'sunny', mounted: false, lastScene: null,
-  TH: null, rt: null, postScene: null, postCam: null, postMat: null, wMesh: null, wDummy: null, drops: [],
+  TH: null, rt: null, normRt: null, normMat: null, prevClearCol: null, normClearCol: null,
+  postScene: null, postCam: null, postMat: null, wMesh: null, wDummy: null, drops: [],
   pairs: [], sun: null, hemi: null, colWarm: null, colCool: null, colInk: null, fogTmp: null,
   calls: 0, tris: 0, perfDegraded: false, qualityTier: 'high', dpr: 1, rtW: 1280, rtH: 720,
   frameSamples: [], cooldown: 0, lastDrawNow: 0, fps: 60
@@ -72,13 +108,30 @@ function rnInitThree(THREE, scene, renderer) {
   rnSt.rtW = sz.rtW;
   rnSt.rtH = sz.rtH;
   if (typeof THREE.WebGLRenderTarget === 'function' && typeof THREE.ShaderMaterial === 'function') {
-    rnSt.rt = new THREE.WebGLRenderTarget(sz.rtW, sz.rtH, { minFilter: THREE.LinearFilter, magFilter: THREE.LinearFilter });
+    const samples = renderer?.capabilities?.isWebGL2 ? 4 : 0;
+    rnSt.rt = new THREE.WebGLRenderTarget(sz.rtW, sz.rtH, {
+      minFilter: THREE.LinearFilter,
+      magFilter: THREE.LinearFilter,
+      samples
+    });
+    rnSt.normRt = new THREE.WebGLRenderTarget(sz.rtW, sz.rtH, {
+      minFilter: THREE.NearestFilter,
+      magFilter: THREE.NearestFilter,
+      samples: 0
+    });
+    rnSt.normMat = new THREE.ShaderMaterial({
+      vertexShader: RN_NORM_VERT,
+      fragmentShader: RN_NORM_FRAG
+    });
+    rnSt.prevClearCol = new THREE.Color();
+    rnSt.normClearCol = new THREE.Color(0.5, 0.5, 1.0);
     rnSt.postCam = new THREE.OrthographicCamera(-1, 1, 1, -1, 0, 1);
     rnSt.postScene = new THREE.Scene();
     rnSt.postMat = new THREE.ShaderMaterial({
       vertexShader: RN_VERT, fragmentShader: RN_FRAG, depthTest: false, depthWrite: false,
       uniforms: {
         tDiffuse: { value: rnSt.rt.texture },
+        tNormDepth: { value: rnSt.normRt.texture },
         uInvRes: { value: new THREE.Vector2(1 / sz.rtW, 1 / sz.rtH) },
         uInk: { value: rnSt.colInk },
         uOutline: { value: 1.0 }
@@ -280,10 +333,44 @@ function rnDraw(renderer, scene, camera) {
   }
   if (rnSt.rt.width !== sz.rtW || rnSt.rt.height !== sz.rtH) {
     rnSt.rt.setSize(sz.rtW, sz.rtH);
+    rnSt.normRt?.setSize?.(sz.rtW, sz.rtH);
     rnSt.postMat.uniforms.uInvRes.value.set(1 / sz.rtW, 1 / sz.rtH);
   }
+  if (rnSt.normRt && rnSt.normMat) {
+    const hidden = [];
+    scene?.traverse?.((o) => {
+      if (!o.visible) return;
+      const m = o.material;
+      const isTrans = !!(m && !Array.isArray(m) && m.transparent && (m.opacity ?? 1) < 0.7);
+      if (RN_HIDE_NORM_NAMES.has(o.name) || (o.isMesh && isTrans)) {
+        o.visible = false;
+        hidden.push(o);
+      }
+    });
+    const prevOverride = scene.overrideMaterial;
+    const prevBg = scene.background;
+    const hasClearApi = typeof renderer.getClearColor === 'function' && typeof renderer.setClearColor === 'function';
+    let prevAlpha = 1;
+    if (hasClearApi && rnSt.prevClearCol && rnSt.normClearCol) {
+      renderer.getClearColor(rnSt.prevClearCol);
+      prevAlpha = typeof renderer.getClearAlpha === 'function' ? renderer.getClearAlpha() : 1;
+      renderer.setClearColor(rnSt.normClearCol, 1.0);
+    }
+    try {
+      scene.background = null;
+      renderer.setRenderTarget(rnSt.normRt);
+      renderer.clear?.();
+      scene.overrideMaterial = rnSt.normMat;
+      renderer.render(scene, camera);
+    } finally {
+      scene.overrideMaterial = prevOverride;
+      scene.background = prevBg;
+      if (hasClearApi && rnSt.prevClearCol) renderer.setClearColor(rnSt.prevClearCol, prevAlpha);
+      for (let i = 0; i < hidden.length; i++) hidden[i].visible = true;
+    }
+  }
   renderer.setRenderTarget(rnSt.rt);
-  renderer.clear();
+  renderer.clear?.();
   renderer.render(scene, camera);
   const ri = renderer.info?.render;
   if (ri) { rnSt.calls = ri.calls || 0; rnSt.tris = ri.triangles || 0; }

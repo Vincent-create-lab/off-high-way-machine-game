@@ -1,4 +1,4 @@
-import { PALETTE } from '../../geo/palette.js';
+import { PALETTE, createSharedGradientMap } from '../../geo/palette.js';
 import { cylGeo, mergeGeos } from '../../geo/builder.js';
 
 export const SUPERMARKET_FOOTPRINT = { center: [3, -17], hall: { w: 38, d: 22, h: 8.5 }, dock: { cx: 26, cz: -17, w: 8, d: 14 }, plaza: { cx: 3, cz: 1, w: 38, d: 14 } };
@@ -30,42 +30,45 @@ function mkCanvas(THREE, w, h, draw, extra = {}) {
 }
 const defaultBanner = (THREE, w, h, l1, l2) => mkCanvas(THREE, w, h, (ctx) => {
   ctx.fillStyle = PALETTE.UI_INK; ctx.fillRect(0, 0, w, h);
-  ctx.strokeStyle = PALETTE.YELLOW; ctx.lineWidth = 4; ctx.strokeRect(3, 3, w - 6, h - 6);
+  ctx.fillStyle = PALETTE.TEAL; ctx.fillRect(0, 0, w, 10);
+  ctx.strokeStyle = PALETTE.ORANGE; ctx.lineWidth = 4; ctx.strokeRect(3, 3, w - 6, h - 6);
   ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
-  ctx.fillStyle = PALETTE.YELLOW_LT; ctx.font = 'bold 18px sans-serif'; ctx.fillText(l1, w * 0.5, h * 0.36);
-  ctx.fillStyle = PALETTE.UI_TEXT; ctx.font = 'bold 14px sans-serif'; ctx.fillText(l2 || '', w * 0.5, h * 0.72);
+  ctx.fillStyle = PALETTE.YELLOW_LT; ctx.font = 'bold 18px sans-serif'; ctx.fillText(l1, w * 0.5, h * 0.40);
+  ctx.fillStyle = PALETTE.CREAM; ctx.font = 'bold 14px sans-serif'; ctx.fillText(l2 || '', w * 0.5, h * 0.75);
 });
 const makeFasciaSignMat = (THREE) => mkCanvas(THREE, 1024, 160, (ctx) => {
   ctx.fillStyle = PALETTE.UI_INK; ctx.fillRect(0, 0, 1024, 160);
-  ctx.fillStyle = PALETTE.GREEN; ctx.fillRect(0, 0, 152, 160);
-  ctx.fillStyle = PALETTE.YELLOW_LT; ctx.fillRect(0, 0, 1024, 9); ctx.fillRect(0, 151, 1024, 9);
-  ctx.strokeStyle = PALETTE.YELLOW_LT; ctx.lineWidth = 6; ctx.beginPath(); ctx.arc(76, 80, 42, 0, Math.PI * 2); ctx.stroke();
-  ctx.fillStyle = PALETTE.YELLOW_LT; ctx.beginPath(); ctx.ellipse(76, 80, 16, 28, -0.45, 0, Math.PI * 2); ctx.fill();
-  ctx.strokeStyle = PALETTE.UI_INK; ctx.lineWidth = 4; ctx.beginPath(); ctx.moveTo(62, 98); ctx.lineTo(90, 62); ctx.stroke();
+  ctx.fillStyle = PALETTE.TEAL; ctx.fillRect(0, 0, 152, 160);
+  ctx.fillStyle = PALETTE.ORANGE; ctx.fillRect(0, 0, 1024, 9);
+  ctx.fillStyle = PALETTE.GREEN_LT; ctx.fillRect(0, 151, 1024, 9);
+  ctx.strokeStyle = PALETTE.CREAM; ctx.lineWidth = 6; ctx.beginPath(); ctx.arc(76, 80, 42, 0, Math.PI * 2); ctx.stroke();
+  ctx.fillStyle = PALETTE.GREEN_LT; ctx.beginPath(); ctx.ellipse(76, 80, 16, 28, -0.45, 0, Math.PI * 2); ctx.fill();
+  ctx.strokeStyle = PALETTE.CORAL; ctx.lineWidth = 4; ctx.beginPath(); ctx.moveTo(62, 98); ctx.lineTo(90, 62); ctx.stroke();
   ctx.textBaseline = 'middle'; ctx.textAlign = 'left';
   ctx.fillStyle = PALETTE.YELLOW_LT; ctx.font = 'bold 62px sans-serif'; ctx.fillText('鲜达超级大卖场', 184, 76);
-  ctx.fillStyle = PALETTE.GREEN; ctx.font = 'bold 42px sans-serif'; ctx.fillText('·', 636, 76);
-  ctx.fillStyle = PALETTE.UI_TEXT; ctx.font = 'bold 46px sans-serif'; ctx.fillText('FRESH MART', 668, 76);
-  ctx.fillStyle = PALETTE.UI_TEXT; ctx.font = 'bold 20px sans-serif'; ctx.fillText('生鲜果蔬  ·  烘焙冷链  ·  品质百货  ·  新能源泊车', 188, 128);
+  ctx.fillStyle = PALETTE.CORAL; ctx.font = 'bold 42px sans-serif'; ctx.fillText('·', 636, 76);
+  ctx.fillStyle = PALETTE.CREAM; ctx.font = 'bold 46px sans-serif'; ctx.fillText('FRESH MART', 668, 76);
+  ctx.fillStyle = PALETTE.GREEN_LT; ctx.font = 'bold 20px sans-serif'; ctx.fillText('生鲜果蔬  ·  烘焙冷链  ·  品质百货  ·  新能源泊车', 188, 128);
 }).mat;
 const makeAisleSignMat = (THREE) => mkCanvas(THREE, 512, 128, (ctx) => {
+  const bgs = [PALETTE.GREEN, PALETTE.ORANGE, PALETTE.TEAL, PALETTE.PURPLE];
   [['生鲜果蔬', 'FRESH'], ['烘焙乳品', 'DAIRY'], ['粮油百货', 'DAILY'], ['自助收银', 'PAY']].forEach(([zh, en], i) => {
-    const x0 = i * 128; ctx.fillStyle = i === 0 ? PALETTE.GREEN : PALETTE.UI_INK; ctx.fillRect(x0, 0, 128, 128);
-    ctx.strokeStyle = PALETTE.YELLOW_LT; ctx.lineWidth = 4; ctx.strokeRect(x0 + 4, 4, 120, 120);
+    const x0 = i * 128; ctx.fillStyle = bgs[i]; ctx.fillRect(x0, 0, 128, 128);
+    ctx.strokeStyle = PALETTE.CREAM; ctx.lineWidth = 4; ctx.strokeRect(x0 + 4, 4, 120, 120);
     ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
-    ctx.fillStyle = PALETTE.YELLOW_LT; ctx.font = 'bold 24px sans-serif'; ctx.fillText(zh, x0 + 64, 46);
-    ctx.fillStyle = PALETTE.UI_TEXT; ctx.font = 'bold 18px sans-serif'; ctx.fillText(en, x0 + 64, 88);
+    ctx.fillStyle = PALETTE.CREAM; ctx.font = 'bold 24px sans-serif'; ctx.fillText(zh, x0 + 64, 46);
+    ctx.fillStyle = PALETTE.YELLOW_LT; ctx.font = 'bold 18px sans-serif'; ctx.fillText(en, x0 + 64, 88);
   });
 }, { side: THREE.DoubleSide }).mat;
 const makeTotemSignMat = (THREE) => mkCanvas(THREE, 256, 512, (ctx) => {
   ctx.fillStyle = PALETTE.UI_INK; ctx.fillRect(0, 0, 256, 512);
-  ctx.fillStyle = PALETTE.GREEN; ctx.fillRect(0, 0, 256, 130); ctx.fillStyle = PALETTE.YELLOW_LT; ctx.fillRect(0, 130, 256, 8);
+  ctx.fillStyle = PALETTE.TEAL; ctx.fillRect(0, 0, 256, 130); ctx.fillStyle = PALETTE.ORANGE; ctx.fillRect(0, 130, 256, 8);
   ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
-  ctx.fillStyle = PALETTE.YELLOW_LT; ctx.font = 'bold 42px sans-serif'; ctx.fillText('鲜达大卖场', 128, 52);
-  ctx.fillStyle = PALETTE.UI_TEXT; ctx.font = 'bold 24px sans-serif'; ctx.fillText('FRESH MART', 128, 100);
-  ctx.fillStyle = PALETTE.YELLOW_LT; ctx.font = 'bold 34px sans-serif'; ctx.fillText('P 顾客停车', 128, 224);
-  ctx.fillStyle = PALETTE.GREEN; ctx.font = 'bold 32px sans-serif'; ctx.fillText('EV 绿电快充', 128, 316);
-  ctx.fillStyle = PALETTE.UI_TEXT; ctx.font = 'bold 26px sans-serif'; ctx.fillText('↑ 主入口 20m', 128, 424);
+  ctx.fillStyle = PALETTE.CREAM; ctx.font = 'bold 42px sans-serif'; ctx.fillText('鲜达大卖场', 128, 52);
+  ctx.fillStyle = PALETTE.YELLOW_LT; ctx.font = 'bold 24px sans-serif'; ctx.fillText('FRESH MART', 128, 100);
+  ctx.fillStyle = PALETTE.CORAL; ctx.font = 'bold 34px sans-serif'; ctx.fillText('P 顾客停车', 128, 224);
+  ctx.fillStyle = PALETTE.GREEN_LT; ctx.font = 'bold 32px sans-serif'; ctx.fillText('EV 绿电快充', 128, 316);
+  ctx.fillStyle = PALETTE.CREAM; ctx.font = 'bold 26px sans-serif'; ctx.fillText('↑ 主入口 20m', 128, 424);
 }, { side: THREE.DoubleSide }).mat;
 
 function buildP0ToP3(THREE, bks) {
@@ -150,10 +153,15 @@ function buildP5EnvelopeInteriorDock(THREE, bks, stage5) {
     [5.1, 0.42, 10.92, 5.8, 0.18, 0.24, 'ROCK_DK'], [0, 0.42, -10.88, 38.0, 8.08, 0.28, 'CONCRETE'],
     [-18.88, 0.42, 0, 0.28, 8.08, 22.0, 'CONCRETE'], [18.88, 0.42, 0, 0.28, 8.08, 22.0, 'CONCRETE']]
     .forEach((a) => addP(THREE, bks[5], ...a));
-  // Vertical metal sun-shading louvers on south flanking wings & west/east walls
+  // Vertical metal sun-shading louvers & colorful wing awnings on south flanking wings & west/east walls
   for (const sx of [-13.5, 13.5]) {
-    addP(THREE, bks[5], sx, 7.55, 11.05, 10.8, 0.72, 0.08, 'CLOUD');
+    addP(THREE, bks[5], sx, 7.55, 11.05, 10.8, 0.72, 0.08, 'CREAM');
+    addP(THREE, bks[5], sx, 7.22, 11.10, 10.8, 0.14, 0.12, 'TEAL');
     for (const ly of [1.45, 7.35]) addP(THREE, bks[5], sx, ly, 11.12, 9.6, 0.10, 0.28, 'IRON');
+    for (let aw = 0; aw < 6; aw++) {
+      const awCol = ['CORAL', 'CREAM', 'ORANGE', 'TEAL'][aw % 4];
+      addG(bks[5], slabGeo(THREE, 1.56, 0.10, 1.15, false).rotateX(0.32).translate(sx - 3.9 + aw * 1.56, 4.45, 11.65), awCol);
+    }
   }
   for (let i = 0; i < 11; i++) {
     const lx = 8.9 + i * 0.90, col = i % 3 === 0 ? 'IRON' : 'STEEL';
@@ -164,14 +172,15 @@ function buildP5EnvelopeInteriorDock(THREE, bks, stage5) {
     addP(THREE, bks[5], -19.12, 1.6, lz, 0.28, 5.8, 0.08, 'STEEL');
     addP(THREE, bks[5], 19.12, 4.9, lz, 0.26, 2.8, 0.08, 'STEEL');
   }
-  // 16x6.8m glass curtain wall mullions, transoms & canopy warm timber slat soffit
+  // 16x6.8m glass curtain wall mullions, transoms & vibrant canopy awning soffit
   for (let mx = -8; mx <= 8; mx += 2) addP(THREE, bks[5], mx, 0.58, 10.98, 0.10, 6.84, 0.16, 'IRON');
   for (const ty of [0.58, 2.86, 5.10, 7.34]) addP(THREE, bks[5], 0, ty, 10.98, 16.1, 0.11, 0.16, 'IRON');
-  for (const dx of [-2.06, 2.06]) addP(THREE, bks[5], dx, 0.44, 11.06, 0.14, 2.48, 0.18, 'YELLOW_LT');
-  addP(THREE, bks[5], 0, 2.84, 11.06, 4.26, 0.16, 0.18, 'YELLOW_LT');
-  addP(THREE, bks[5], 0, 5.44, 13.4, 20.1, 0.12, 4.86, 'STEEL');
-  addP(THREE, bks[5], 0, 5.54, 15.80, 20.2, 0.08, 0.12, 'YELLOW_LT');
-  for (let i = 0; i < 25; i++) addP(THREE, bks[5], -9.6 + i * 0.80, 4.96, 13.4, 0.36, 0.10, 4.46, i % 2 ? 'RUST' : 'YELLOW_DK');
+  for (const dx of [-2.06, 2.06]) addP(THREE, bks[5], dx, 0.44, 11.06, 0.14, 2.48, 0.18, 'ORANGE');
+  addP(THREE, bks[5], 0, 2.84, 11.06, 4.26, 0.16, 0.18, 'ORANGE');
+  addP(THREE, bks[5], 0, 5.44, 13.4, 20.1, 0.12, 4.86, 'CREAM');
+  addP(THREE, bks[5], 0, 5.54, 15.80, 20.2, 0.10, 0.16, 'CORAL');
+  const awningCols = ['CORAL', 'CREAM', 'TEAL', 'ORANGE'];
+  for (let i = 0; i < 25; i++) addP(THREE, bks[5], -9.6 + i * 0.80, 4.96, 13.4, 0.36, 0.10, 4.46, awningCols[i % awningCols.length]);
   // Illuminated fascia signboard (1024x160 CanvasTexture) & transparent curtain wall + skylight glass
   addP(THREE, bks[5], 0, 7.28, 11.10, 14.8, 1.96, 0.22, 'IRON');
   const fascia = new THREE.Mesh(new THREE.PlaneGeometry(14.5, 1.8), makeFasciaSignMat(THREE));
@@ -183,29 +192,29 @@ function buildP5EnvelopeInteriorDock(THREE, bks, stage5) {
   ]), new THREE.MeshToonMaterial({ color: PALETTE.GLASS, transparent: true, opacity: 0.36, depthWrite: false, side: THREE.DoubleSide }));
   glsMesh.name = 'BLD_CURTAIN_GLASS'; glsMesh.renderOrder = 2; stage5.add(glsMesh);
   // Visible interior: 6 retail shelf rows, rear fresh produce cases, 5 checkouts, hanging aisle signs & ceiling lights
-  const mCols = ['YELLOW_LT', 'GREEN', 'RUST', 'SKY_LOW', 'UI_WARN', 'WATER_LT'];
+  const mCols = ['CORAL', 'GREEN_LT', 'ORANGE', 'TEAL', 'PURPLE', 'CREAM'];
   [-11.5, -6.9, -2.3, 2.3, 6.9, 11.5].forEach((ax, ai) => {
     addP(THREE, bks[5], ax, 0.46, -0.7, 1.32, 0.20, 8.8, 'STEEL');
     addP(THREE, bks[5], ax, 0.66, -0.7, 0.34, 2.15, 8.6, 'CONCRETE');
-    addP(THREE, bks[5], ax, 0.66, 3.82, 1.24, 1.95, 0.56, ai % 2 ? 'YELLOW_LT' : 'GREEN');
+    addP(THREE, bks[5], ax, 0.66, 3.82, 1.24, 1.95, 0.56, ai % 2 ? 'CORAL' : 'TEAL');
     for (let t = 0; t < 3; t++) {
       const sy = 0.96 + t * 0.62;
-      addP(THREE, bks[5], ax, sy, -0.7, 1.28, 0.06, 8.5, 'CONCRETE');
+      addP(THREE, bks[5], ax, sy, -0.7, 1.28, 0.06, 8.5, 'CREAM');
       for (let s = 0; s < 3; s++) addP(THREE, bks[5], ax, sy + 0.06, -3.3 + s * 2.6, 1.16, 0.42, 2.25, mCols[(ai + t * 2 + s) % 6]);
     }
   });
   for (let bx = -13.0; bx <= 13.1; bx += 6.5) {
-    [[0.46, -9.85, 6.1, 2.45, 1.15, 'CLOUD'], [0.85, -9.32, 5.7, 1.65, 0.16, 'SKY_LOW'],
-      [1.05, -9.22, 5.5, 0.32, 0.32, 'GREEN'], [1.68, -9.22, 5.5, 0.30, 0.28, 'YELLOW_LT'],
-      [2.68, -9.22, 6.1, 0.28, 0.26, 'WATER_LT']].forEach(([y, z, w, h, d, k]) => addP(THREE, bks[5], bx, y, z, w, h, d, k));
+    [[0.46, -9.85, 6.1, 2.45, 1.15, 'CREAM'], [0.85, -9.32, 5.7, 1.65, 0.16, 'SKY_LOW'],
+      [1.05, -9.22, 5.5, 0.32, 0.32, 'GREEN_LT'], [1.68, -9.22, 5.5, 0.30, 0.28, 'ORANGE'],
+      [2.68, -9.22, 6.1, 0.28, 0.26, 'TEAL']].forEach(([y, z, w, h, d, k]) => addP(THREE, bks[5], bx, y, z, w, h, d, k));
   }
   [-6.0, -3.0, 0, 3.0, 6.0].forEach((cx) => {
-    addP(THREE, bks[5], cx, 0.46, 7.3, 0.92, 0.90, 2.35, 'CONCRETE');
+    addP(THREE, bks[5], cx, 0.46, 7.3, 0.92, 0.90, 2.35, 'CREAM');
     addP(THREE, bks[5], cx, 1.36, 7.3, 0.54, 0.06, 1.85, 'IRON');
-    addP(THREE, bks[5], cx, 1.26, 8.48, 0.94, 0.14, 0.08, 'YELLOW_LT');
+    addP(THREE, bks[5], cx, 1.26, 8.48, 0.94, 0.14, 0.08, 'TEAL');
     addP(THREE, bks[5], cx + 0.22, 1.42, 7.8, 0.34, 0.28, 0.10, 'IRON');
     addP(THREE, bks[5], cx - 0.34, 0.46, 8.2, 0.06, 2.1, 0.06, 'STEEL');
-    addP(THREE, bks[5], cx - 0.34, 2.48, 8.2, 0.32, 0.30, 0.12, 'YELLOW_LT');
+    addP(THREE, bks[5], cx - 0.34, 2.48, 8.2, 0.32, 0.30, 0.12, 'ORANGE');
   });
   const aisleGeos = [];
   [-6.9, -2.3, 2.3, 6.9].forEach((ax, i) => {
@@ -218,8 +227,14 @@ function buildP5EnvelopeInteriorDock(THREE, bks, stage5) {
   for (const lx of [-12, -6, 0, 6, 12]) addP(THREE, bks[5], lx, 7.26, -0.5, 0.44, 0.10, 17.6, 'YELLOW_LT');
   // Roof deck, parapet, skylight frame, solar PV array & 4 rooftop HVAC units
   addP(THREE, bks[5], 0, 8.46, 0, 38.2, 0.20, 22.2, 'ROCK');
-  for (const z of [-11.0, 11.0]) { addP(THREE, bks[5], 0, 8.50, z, 38.3, 0.65, 0.28, 'CONCRETE'); addP(THREE, bks[5], 0, 9.15, z, 38.45, 0.10, 0.36, z > 0 ? 'YELLOW_LT' : 'CLOUD'); }
-  for (const x of [-19.0, 19.0]) { addP(THREE, bks[5], x, 8.50, 0, 0.28, 0.65, 22.2, 'CONCRETE'); addP(THREE, bks[5], x, 9.15, 0, 0.36, 0.10, 22.36, 'CLOUD'); }
+  for (const z of [-11.0, 11.0]) {
+    addP(THREE, bks[5], 0, 8.50, z, 38.3, 0.65, 0.28, 'CREAM');
+    addP(THREE, bks[5], 0, 9.15, z, 38.45, 0.12, 0.38, z > 0 ? 'ORANGE' : 'TEAL');
+  }
+  for (const x of [-19.0, 19.0]) {
+    addP(THREE, bks[5], x, 8.50, 0, 0.28, 0.65, 22.2, 'CREAM');
+    addP(THREE, bks[5], x, 9.15, 0, 0.38, 0.12, 22.36, 'TEAL');
+  }
   addP(THREE, bks[5], 0, 8.66, 0, 15.0, 0.22, 4.9, 'IRON');
   for (let rx = -7.2; rx <= 7.3; rx += 2.4) addP(THREE, bks[5], rx, 8.84, 0, 0.12, 0.56, 4.7, 'STEEL');
   for (const pz of [-6.8, 6.6]) {
@@ -242,8 +257,8 @@ function buildP5EnvelopeInteriorDock(THREE, bks, stage5) {
     addP(THREE, bks[5], 26.2, 1.20, dz, 1.15, 0.06, 2.15, 'IRON');
     for (const bz of [-1.1, 1.1]) addP(THREE, bks[5], 26.86, 0.68, dz + bz, 0.24, 0.52, 0.26, 'IRON');
   }
-  addG(bks[5], slabGeo(THREE, 6.6, 0.14, 11.4, false).rotateZ(-0.08).translate(22.3, 4.78, -1.4), 'STEEL');
-  addP(THREE, bks[5], 25.55, 4.46, -1.4, 0.14, 0.16, 11.4, 'YELLOW');
+  addG(bks[5], slabGeo(THREE, 6.6, 0.14, 11.4, false).rotateZ(-0.08).translate(22.3, 4.78, -1.4), 'TEAL');
+  addP(THREE, bks[5], 25.55, 4.46, -1.4, 0.16, 0.18, 11.4, 'ORANGE');
   for (const tz of [-6.0, -2.9, 0.2, 3.3]) addG(bks[5], cylGeo(THREE, [19.06, 6.25, tz], [25.2, 4.62, tz], 0.045, 6), 'IRON');
   for (const [bx, bz] of [[27.05, -6.7], [27.05, 3.9], [27.05, 6.9], [23.2, 4.15], [19.5, 4.15]]) {
     const by = bx > 26.9 ? 0.55 : 1.72;
@@ -273,41 +288,48 @@ function buildP6Plaza(THREE, bks, stage6) {
   for (const ex of [-16.6, -13.4]) {
     addP(THREE, bks[6], ex, 0.08, 12.15, 0.24, 3.15, 0.24, 'STEEL');
     addG(bks[6], cylGeo(THREE, [ex, 2.55, 12.2], [ex, 3.20, 14.8], 0.075, 6), 'STEEL');
-    addP(THREE, bks[6], ex, 0.08, 12.65, 0.46, 1.55, 0.32, 'CLOUD');
-    addP(THREE, bks[6], ex, 0.95, 12.82, 0.32, 0.42, 0.06, 'GREEN');
+    addP(THREE, bks[6], ex, 0.08, 12.65, 0.46, 1.55, 0.32, 'CREAM');
+    addP(THREE, bks[6], ex, 0.95, 12.82, 0.32, 0.42, 0.06, 'GREEN_LT');
   }
-  addG(bks[6], slabGeo(THREE, 6.2, 0.12, 4.6, false).rotateX(0.14).translate(-15.0, 3.22, 14.0), 'WATER');
-  addG(bks[6], slabGeo(THREE, 6.35, 0.08, 4.75, false).rotateX(0.14).translate(-15.0, 3.16, 14.0), 'STEEL');
+  addG(bks[6], slabGeo(THREE, 6.2, 0.12, 4.6, false).rotateX(0.14).translate(-15.0, 3.22, 14.0), 'TEAL');
+  addG(bks[6], slabGeo(THREE, 6.35, 0.08, 4.75, false).rotateX(0.14).translate(-15.0, 3.16, 14.0), 'CREAM');
   const corralGlass = [];
   for (const kx of [-10.8, 10.8]) {
-    addP(THREE, bks[6], kx, 0.08, 14.3, 2.2, 0.08, 3.8, 'CONCRETE');
+    addP(THREE, bks[6], kx, 0.08, 14.3, 2.2, 0.08, 3.8, 'CREAM');
     for (const ox of [-1.02, 1.02]) {
       for (const oz of [-1.75, 1.75]) addG(bks[6], new THREE.CylinderGeometry(0.055, 0.055, 2.2, 6).translate(kx + ox, 1.18, 14.3 + oz), 'STEEL');
-      addP(THREE, bks[6], kx + ox, 0.65, 14.3, 0.06, 0.12, 3.5, 'YELLOW');
+      addP(THREE, bks[6], kx + ox, 0.65, 14.3, 0.06, 0.12, 3.5, 'TEAL');
     }
     for (let c = 0; c < 4; c++) {
       addP(THREE, bks[6], kx, 0.42, 13.1 + c * 0.58, 0.64, 0.48, 0.72, 'STEEL');
-      addP(THREE, bks[6], kx, 0.94, 13.45 + c * 0.58, 0.66, 0.06, 0.06, 'YELLOW');
+      addP(THREE, bks[6], kx, 0.94, 13.45 + c * 0.58, 0.66, 0.06, 0.06, 'ORANGE');
     }
     corralGlass.push(slabGeo(THREE, 2.35, 0.06, 3.95, false).rotateZ(kx < 0 ? 0.10 : -0.10).translate(kx, 2.32, 14.3));
   }
   const pGlass = new THREE.Mesh(mergeGeos(THREE, corralGlass), new THREE.MeshToonMaterial({ color: PALETTE.GLASS, transparent: true, opacity: 0.40, depthWrite: false, side: THREE.DoubleSide }));
   pGlass.name = 'BLD_PLAZA_GLASS'; pGlass.renderOrder = 2; stage6.add(pGlass);
-  for (const [px, pz, pw, pd] of [[-6.8, 16.5, 2.4, 1.6], [6.8, 16.5, 2.4, 1.6], [-18.1, 18.2, 1.5, 2.2], [18.1, 18.2, 1.5, 2.2]]) {
-    addP(THREE, bks[6], px, 0.08, pz, pw, 0.42, pd, 'CONCRETE');
-    addP(THREE, bks[6], px, 0.46, pz, pw - 0.28, 0.12, pd - 0.28, 'DIRT_WET');
-    addG(bks[6], new THREE.IcosahedronGeometry(0.56, 0).scale(1.2, 0.65, 0.95).translate(px, 0.76, pz), 'GREEN');
+  const flowerCols = ['PINK', 'CORAL', 'RED', 'PURPLE', 'ORANGE', 'YELLOW_LT'];
+  [[-6.8, 16.5, 2.4, 1.6], [6.8, 16.5, 2.4, 1.6], [-18.1, 18.2, 1.5, 2.2], [18.1, 18.2, 1.5, 2.2]].forEach(([px, pz, pw, pd], pi) => {
+    addP(THREE, bks[6], px, 0.08, pz, pw, 0.40, pd, 'TERRACOTTA');
+    addP(THREE, bks[6], px, 0.44, pz, pw + 0.12, 0.08, pd + 0.12, 'CREAM');
+    addP(THREE, bks[6], px, 0.48, pz, pw - 0.28, 0.10, pd - 0.28, 'DIRT_WET');
+    addG(bks[6], new THREE.IcosahedronGeometry(0.56, 0).scale(1.2, 0.65, 0.95).translate(px, 0.78, pz), 'GREEN_LT');
     addG(bks[6], new THREE.CylinderGeometry(0.08, 0.11, 1.6, 6).translate(px, 1.25, pz), 'RUST_DK');
-    addG(bks[6], new THREE.IcosahedronGeometry(0.82, 1).scale(1.0, 0.85, 1.0).translate(px, 2.35, pz), 'GREEN');
-  }
-  addP(THREE, bks[6], 4.0, 0.14, 23.6, 1.45, 0.34, 0.56, 'CONCRETE');
+    addG(bks[6], new THREE.IcosahedronGeometry(0.82, 1).scale(1.0, 0.85, 1.0).translate(px, 2.35, pz), pi % 2 ? 'GREEN' : 'GREEN_LT');
+    for (let fl = 0; fl < 6; fl++) {
+      const ang = (fl / 6) * Math.PI * 2 + pi * 0.4;
+      const fx = px + Math.cos(ang) * (pw * 0.28), fz = pz + Math.sin(ang) * (pd * 0.28);
+      addG(bks[6], new THREE.IcosahedronGeometry(0.14, 0).translate(fx, 0.72 + (fl % 2) * 0.12, fz), flowerCols[(pi * 2 + fl) % flowerCols.length]);
+    }
+  });
+  addP(THREE, bks[6], 4.0, 0.14, 23.6, 1.45, 0.34, 0.56, 'CREAM');
   addP(THREE, bks[6], 4.0, 0.48, 23.6, 1.28, 3.85, 0.34, 'IRON');
-  addP(THREE, bks[6], 4.65, 0.48, 23.6, 0.10, 3.85, 0.38, 'YELLOW_LT');
+  addP(THREE, bks[6], 4.65, 0.48, 23.6, 0.10, 3.85, 0.38, 'CORAL');
   const totemFace = new THREE.Mesh(new THREE.PlaneGeometry(1.18, 3.65), makeTotemSignMat(THREE));
   totemFace.position.set(4.0, 2.40, 23.79); stage6.add(totemFace);
 }
 
-function buildScaffoldAndCelebrate(THREE, bld, bks) {
+function buildScaffoldAndCelebrate(THREE, bld, bks, grad) {
   for (const fx of [-18.4, -9.2, 0, 9.2, 18.4]) addG(bks[7], new THREE.CylinderGeometry(0.055, 0.065, 1.45, 6).translate(fx, 9.92, 11.12), 'STEEL');
   addP(THREE, bks[7], 0, 0.18, 11.9, 4.2, 0.03, 1.8, 'RUST');
   const scG = new THREE.Group(); scG.name = 'BLD_SCAFFOLD'; scG.visible = false;
@@ -338,7 +360,7 @@ function buildScaffoldAndCelebrate(THREE, bld, bks) {
   for (let i = 0; i < 9; i++) addBay(-18.0 + i * 4.0, -11.45, -14.0 + i * 4.0, -11.45, 0, -1);
   const scVerts = [];
   for (const [k, gs] of Object.entries(scBk)) for (const g of gs) scVerts.push(bakeColor(THREE, g, k));
-  scG.add(new THREE.Mesh(mergeGeos(THREE, scVerts), new THREE.MeshToonMaterial({ vertexColors: true })));
+  scG.add(new THREE.Mesh(mergeGeos(THREE, scVerts), new THREE.MeshToonMaterial({ vertexColors: true, gradientMap: grad })));
   scG.add(new THREE.Mesh(mergeGeos(THREE, netGeos), new THREE.MeshToonMaterial({ color: PALETTE.GREEN, transparent: true, opacity: 0.42, side: THREE.DoubleSide, depthWrite: false })));
   bld.add(scG);
   const cg = new THREE.Group(); cg.name = 'BLD_CELEBRATE'; cg.visible = false;
@@ -346,31 +368,31 @@ function buildScaffoldAndCelebrate(THREE, bld, bks) {
   for (const lx of [-12, -6, 0, 6, 12]) glowGeos.push(slabGeo(THREE, 0.32, 0.07, 17.2).translate(lx, 7.21, -0.5));
   for (const fx of [-18.4, -9.2, 0, 9.2, 18.4]) glowGeos.push(new THREE.SphereGeometry(0.11, 7, 5).translate(fx, 10.68, 11.12));
   cg.add(new THREE.Mesh(mergeGeos(THREE, glowGeos), new THREE.MeshBasicMaterial({ color: PALETTE.YELLOW_LT })));
-  const celGeos = [], bCols = ['YELLOW_LT', 'UI_WARN', 'GREEN', 'SKY_LOW'];
+  const celGeos = [], bCols = ['CORAL', 'ORANGE', 'TEAL', 'RED', 'PURPLE', 'PINK', 'CREAM', 'GREEN_LT'];
   for (let i = 0; i < 19; i++) {
     const u = i / 18;
-    celGeos.push(bakeColor(THREE, new THREE.SphereGeometry(0.28, 8, 6).translate(-4.2 + u * 8.4, 0.55 + Math.sin(u * Math.PI) * 4.05, 16.05), bCols[i % 4]));
+    celGeos.push(bakeColor(THREE, new THREE.SphereGeometry(0.28, 8, 6).translate(-4.2 + u * 8.4, 0.55 + Math.sin(u * Math.PI) * 4.05, 16.05), bCols[i % bCols.length]));
   }
-  [[-17.1, 22.0, 'RUST'], [-11.9, 22.0, 'WATER_LT'], [-6.7, 22.0, 'CLOUD'], [6.7, 22.0, 'STEEL'],
-    [11.9, 22.0, 'YELLOW'], [-16.4, 14.1, 'GREEN'], [-13.6, 14.1, 'SKY_LOW'], [16.4, 14.1, 'RUST']].forEach(([cx, cz, col]) => {
+  [[-17.1, 22.0, 'RED'], [-11.9, 22.0, 'TEAL'], [-6.7, 22.0, 'CREAM'], [6.7, 22.0, 'ROYAL_BLUE'],
+    [11.9, 22.0, 'CORAL'], [-16.4, 14.1, 'GREEN_LT'], [-13.6, 14.1, 'PURPLE'], [16.4, 14.1, 'ORANGE']].forEach(([cx, cz, col]) => {
     celGeos.push(bakeColor(THREE, slabGeo(THREE, 1.56, 0.56, 3.2, true).translate(cx, 0.36, cz), col));
     celGeos.push(bakeColor(THREE, slabGeo(THREE, 1.32, 0.48, 1.55, true).translate(cx, 0.90, cz - 0.1), 'GLASS'));
     for (const wx of [-0.74, 0.74]) for (const wz of [-1.0, 1.0]) celGeos.push(bakeColor(THREE, new THREE.CylinderGeometry(0.26, 0.26, 0.18, 8).rotateZ(Math.PI * 0.5).translate(cx + wx, 0.32, cz + wz), 'IRON'));
   });
-  [[-2.8, 14.8, 'SKY_LOW'], [-1.4, 15.6, 'YELLOW'], [0.4, 14.2, 'GREEN'], [1.9, 15.2, 'RUST'],
-    [3.1, 13.4, 'CLOUD'], [-0.6, 12.6, 'WATER_LT'], [-2.2, 17.5, 'UI_WARN'], [1.4, 18.4, 'SKY_LOW'],
-    [2.6, 16.8, 'GREEN'], [-3.8, 13.5, 'YELLOW_LT'], [0.8, 20.6, 'RUST'], [-1.1, 22.8, 'WATER_LT']].forEach(([sx, sz, col]) => {
+  [[-2.8, 14.8, 'CORAL'], [-1.4, 15.6, 'TEAL'], [0.4, 14.2, 'ORANGE'], [1.9, 15.2, 'PURPLE'],
+    [3.1, 13.4, 'PINK'], [-0.6, 12.6, 'RED'], [-2.2, 17.5, 'GREEN_LT'], [1.4, 18.4, 'CREAM'],
+    [2.6, 16.8, 'SKY_BLUE'], [-3.8, 13.5, 'YELLOW'], [0.8, 20.6, 'MINT'], [-1.1, 22.8, 'CORAL']].forEach(([sx, sz, col]) => {
     celGeos.push(bakeColor(THREE, new THREE.CylinderGeometry(0.16, 0.21, 0.96, 6).translate(sx, 0.64, sz), col));
-    celGeos.push(bakeColor(THREE, new THREE.SphereGeometry(0.16, 7, 5).translate(sx, 1.28, sz), 'CLOUD'));
+    celGeos.push(bakeColor(THREE, new THREE.SphereGeometry(0.16, 7, 5).translate(sx, 1.28, sz), 'CREAM'));
   });
-  const celMesh = new THREE.Mesh(mergeGeos(THREE, celGeos), new THREE.MeshToonMaterial({ vertexColors: true }));
+  const celMesh = new THREE.Mesh(mergeGeos(THREE, celGeos), new THREE.MeshToonMaterial({ vertexColors: true, gradientMap: grad }));
   celMesh.castShadow = true; celMesh.receiveShadow = true; cg.add(celMesh);
   const fCount = 24, fShape = new THREE.Shape();
   fShape.moveTo(-0.28, 0); fShape.lineTo(0.28, 0); fShape.lineTo(0, -0.56); fShape.closePath();
   const flagsIm = new THREE.InstancedMesh(new THREE.ShapeGeometry(fShape), new THREE.MeshBasicMaterial({ color: PALETTE.CLOUD, side: THREE.DoubleSide }), fCount);
   flagsIm.name = 'BLD_CELEBRATE_FLAGS';
-  const fCols = [PALETTE.YELLOW_LT, PALETTE.UI_WARN, PALETTE.GREEN, PALETTE.SKY_LOW], fc = new THREE.Color(), flagDummy = new THREE.Object3D();
-  for (let i = 0; i < fCount; i++) flagsIm.setColorAt(i, fc.set(fCols[i % 4]));
+  const fCols = [PALETTE.CORAL, PALETTE.ORANGE, PALETTE.TEAL, PALETTE.RED, PALETTE.PURPLE, PALETTE.PINK, PALETTE.CREAM, PALETTE.GREEN_LT], fc = new THREE.Color(), flagDummy = new THREE.Object3D();
+  for (let i = 0; i < fCount; i++) flagsIm.setColorAt(i, fc.set(fCols[i % fCols.length]));
   if (flagsIm.instanceColor) flagsIm.instanceColor.needsUpdate = true;
   const updateFlags = (t = 0) => {
     for (let i = 0; i < fCount; i++) {
@@ -400,17 +422,18 @@ export function buildSupermarketBuilding(THREE, root, opts = {}) {
   pBoardMesh.position.set(11.5, 1.55, 11.65); bldStages[0].add(pBoardMesh);
   buildP0ToP3(THREE, bks); buildP4SteelFrame(THREE, bks);
   buildP5EnvelopeInteriorDock(THREE, bks, bldStages[5]); buildP6Plaza(THREE, bks, bldStages[6]);
-  const { bldScaff, celebrate, flagsIm, flagDummy, updateFlags } = buildScaffoldAndCelebrate(THREE, bld, bks);
+  const grad = typeof createSharedGradientMap === 'function' ? createSharedGradientMap(THREE) : null;
+  const { bldScaff, celebrate, flagsIm, flagDummy, updateFlags } = buildScaffoldAndCelebrate(THREE, bld, bks, grad);
   const bldAll = [];
   for (let i = 0; i < 8; i++) {
     const arr = [];
     for (const [key, geos] of Object.entries(bks[i])) for (const g of geos) { const bg = bakeColor(THREE, g, key); arr.push(bg); bldAll.push(bg.clone()); }
     if (arr.length) {
-      const m = new THREE.Mesh(mergeGeos(THREE, arr), new THREE.MeshToonMaterial({ vertexColors: true }));
+      const m = new THREE.Mesh(mergeGeos(THREE, arr), new THREE.MeshToonMaterial({ vertexColors: true, gradientMap: grad }));
       m.castShadow = true; m.receiveShadow = true; bldStages[i].add(m); bldMeshes[i] = m;
     }
   }
-  const bldMerged = new THREE.Mesh(mergeGeos(THREE, bldAll), new THREE.MeshToonMaterial({ vertexColors: true }));
+  const bldMerged = new THREE.Mesh(mergeGeos(THREE, bldAll), new THREE.MeshToonMaterial({ vertexColors: true, gradientMap: grad }));
   bldMerged.name = 'BLD_MERGED'; bldMerged.visible = false; bldMerged.castShadow = true; bldMerged.receiveShadow = true;
   bld.add(bldMerged); root.add(bld);
   return { group: bld, bldStages, bldMeshes, bldMerged, bldScaff, celebrate, flagsIm, flagDummy, pBoard, pBoardMesh, updateFlags };

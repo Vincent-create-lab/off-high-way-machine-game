@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { PALETTE, createMaterials } from '../geo/palette.js';
+import { PALETTE, createMaterials, createMachineMaterials } from '../geo/palette.js';
 import { listMachines, getMachine } from '../registries/machineRegistry.js';
 import {
   getCards,
@@ -15,6 +15,8 @@ import { KID_TOTAL_STICKERS } from '../ui/kidCardsData.js';
 import { startKidIllustration } from '../ui/kidIllustrations.js';
 import { renderKidLab } from '../ui/kidLabs.js';
 import { renderStickerBook } from '../ui/stickerBook.js';
+import { startProCardDiagram, drawProLabWithDiagram } from '../ui/proIllustrations.js';
+import { getPartLabelZh, getExplodeLayerScale } from './partMeta.js';
 
 const ORDER = ['exc', 'loa', 'drl', 'gar', 'rol', 'crn', 'mix', 'dmp'];
 const LAB_META = {
@@ -39,6 +41,11 @@ const st = {
   yaw: 0.68,
   pitch: 0.34,
   dist: 8.6,
+  distGoal: 8.6,
+  modelSpan: 6,
+  target: new THREE.Vector3(0, 2.0, 0),
+  targetGoal: new THREE.Vector3(0, 2.0, 0),
+  guideLines: null,
   prevPaused: false,
   rootEl: null,
   canvasEl: null,
@@ -55,6 +62,7 @@ const st = {
   labVals: { exc: 3.6, loa: 1.4, drl: 16, gar: 6.0, rol: 4, crn: 15, mix: 12, dmp: 32 },
   keyBound: false,
   kidDispose: null,
+  proDispose: null,
   ageSub: null
 };
 
@@ -73,7 +81,9 @@ function ensureStyles() {
 .sd-body{flex:1;display:flex;min-height:0;overflow:hidden}
 .sd-view{flex:1;position:relative;min-width:0;background:var(--ui-ink)}
 #studio-cv{width:100%;height:100%;display:block;touch-action:none;cursor:grab}
-.sd-overlay{position:absolute;left:12px;bottom:12px;display:flex;gap:8px;align-items:center;background:var(--ui-ink-65);border:1px solid var(--steel);border-radius:4px;padding:6px 10px;font-size:12px}
+.sd-overlay{position:absolute;left:12px;bottom:12px;display:flex;gap:6px;align-items:center;flex-wrap:wrap;background:var(--ui-ink-65);border:1px solid var(--steel);border-radius:4px;padding:5px 8px;font-size:12px}
+.sd-pro-cv{width:100%;height:auto;border-radius:6px;border:1.5px solid var(--steel);display:block;background:var(--ui-ink)}
+.sd-pro-fact{font-size:12px;line-height:1.45;padding:6px 8px;border-radius:4px;background:var(--ui-plate);border-left:3px solid var(--yellow);color:var(--yellow-lt)}
 .sd-side{width:340px;max-width:44vw;background:var(--ui-plate);border-left:2px solid var(--yellow);display:flex;flex-direction:column;overflow-y:auto;padding:10px;gap:8px}
 .sd-card{background:var(--ui-ink);border:1px solid var(--steel);border-radius:4px;padding:10px;display:flex;flex-direction:column;gap:6px}
 .sd-card.is-active{border-color:var(--yellow)}
@@ -106,6 +116,9 @@ function ensureStyles() {
   .sd-machs .sd-btn,.sd-tabs .sd-btn{flex:0 0 auto;padding:5px 7px;min-height:30px;font-size:11px}
   .sd-btn.is-close{padding:5px 8px;min-height:30px;font-size:11px;flex-shrink:0}
   .sd-view{flex:0 0 35%;min-height:172px}
+  .sd-overlay{left:6px;bottom:6px;padding:3px 5px;gap:4px}
+  .sd-overlay span{display:none}
+  .sd-overlay .sd-btn{padding:3px 6px;font-size:11px}
   .sd-side{flex:1;min-width:0;max-width:100%;height:auto;overflow-x:hidden;padding:8px 10px calc(14px + env(safe-area-inset-bottom, 0px))}
   .sd-kid-card,.sd-card{max-width:100%;box-sizing:border-box}
   .sd-kid-quiz-btn{word-break:break-word}
@@ -211,7 +224,7 @@ function loadStudioModel(id) {
   st.parts = [];
   st.selPart = '';
 
-  const mats = createMaterials(THREE);
+  const mats = createMachineMaterials(THREE, plugin.id, createMaterials(THREE));
   const built = plugin.buildStudioRig ? plugin.buildStudioRig(THREE, mats) : { root: plugin.buildModel(THREE, mats) };
   const root = built?.root || built;
   if (!root) return;
@@ -246,202 +259,173 @@ function loadStudioModel(id) {
   st.activeRig = root;
 
   const span = Math.max(size.x, size.y, size.z, 4);
-  st.dist = Math.max(8.2, span * 1.38);
+  st.modelSpan = span;
+  st.dist = st.distGoal = Math.max(8.2, span * 1.38);
+  st.target.set(0, 1.8, 0);
+  st.targetGoal.set(0, 1.8, 0);
 
-  // Catalog named sub-parts for explosion and inspection (anchor at axle height so parts explode upward & outward, never through the turntable)
-  const mCenter = new THREE.Vector3(0, 0.35, 0);
+  // Compute true world bounding box center after placing on turntable
+  root.updateMatrixWorld(true);
+  const wBox = new THREE.Box3().setFromObject(root);
+  const mCenter = wBox.getCenter(new THREE.Vector3());
   const pre = `${plugin.id.toUpperCase()}_`;
   const seen = new Set();
+  const invQuatTmp = new THREE.Quaternion();
+  let pIdx = 0;
+
   root.traverse((o) => {
     if (o === root || !o.name?.startsWith(pre) || seen.has(o.name)) return;
-    if (!o.isMesh && !o.isGroup) return;
+    if (!o.isMesh) return;
     seen.add(o.name);
+
     const wp = new THREE.Vector3();
-    if (o.isMesh && o.geometry && !o.isInstancedMesh) {
+    if (o.geometry && !o.isInstancedMesh) {
       if (!o.geometry.boundingBox) o.geometry.computeBoundingBox();
       o.geometry.boundingBox.getCenter(wp);
       o.localToWorld(wp);
     } else {
       o.getWorldPosition(wp);
     }
-    const dir = wp.sub(mCenter);
-    if (/WHEEL|TRACK|OUT_/.test(o.name)) dir.y = 0;
-    else dir.y = Math.max(0.15, dir.y);
-    if (dir.lengthSq() < 0.01) dir.set(0, 1, 0);
+
+    const dir = wp.clone().sub(mCenter);
+    if (/WHEEL|TRACK|OUT_/.test(o.name)) {
+      dir.y = Math.max(0.08, dir.y);
+    } else {
+      dir.y = Math.max(0.28, dir.y + 0.35);
+    }
+    if (dir.lengthSq() < 0.04) {
+      const ang = (pIdx * 2.39996) % (Math.PI * 2);
+      dir.set(Math.cos(ang), 0.55, Math.sin(ang));
+    }
     dir.normalize();
+    pIdx++;
+
+    const parentQuat = new THREE.Quaternion();
+    const parentScale = new THREE.Vector3(1, 1, 1);
+    if (o.parent) {
+      o.parent.getWorldQuaternion(invQuatTmp);
+      parentQuat.copy(invQuatTmp).invert();
+      o.parent.getWorldScale(parentScale);
+    }
+
+    // Clone material so individual selection highlighting never leaks across parts
+    if (o.material && typeof o.material.clone === 'function') {
+      o.material = o.material.clone();
+    }
+
     st.parts.push({
       name: o.name,
+      labelZh: getPartLabelZh(o.name),
+      layerScale: getExplodeLayerScale(o.name),
       obj: o,
       origPos: o.position.clone(),
+      origWorldPos: wp.clone(),
       origOpacity: o.material?.opacity ?? 1,
       origTransp: !!o.material?.transparent,
-      dir
+      origEmissive: o.material?.emissive ? o.material.emissive.clone() : null,
+      worldDir: dir,
+      invParentQuat: parentQuat,
+      parentScale,
+      radius: o.geometry?.boundingSphere ? o.geometry.boundingSphere.radius : 0.9
     });
   });
+
+  if (!st.guideLines) {
+    const lGeo = new THREE.BufferGeometry();
+    const lMat = new THREE.LineBasicMaterial({ color: PALETTE.YELLOW_LT, transparent: true, opacity: 0.55 });
+    st.guideLines = new THREE.LineSegments(lGeo, lMat);
+    st.guideLines.name = 'STUDIO_EXPLODE_GUIDES';
+    st.scene.add(st.guideLines);
+  }
 
   applyExplodeAndXray();
 }
 
 function applyExplodeAndXray() {
   const k = st.explode;
+  const linePts = [];
+  const baseRadius = Math.max(1.85, (st.modelSpan || 5) * 0.30);
+
   for (const p of st.parts) {
-    // Displace mesh leaf nodes radially so every assembly separates cleanly around the turntable
     if (p.obj.isMesh) {
-      p.obj.position.copy(p.origPos).addScaledVector(p.dir, k * 2.15);
+      const worldDisp = p.worldDir.clone().multiplyScalar(k * baseRadius * p.layerScale);
+      const localDisp = worldDisp.clone().applyQuaternion(p.invParentQuat);
+      localDisp.set(
+        localDisp.x / (Math.abs(p.parentScale.x) > 0.01 ? p.parentScale.x : 1),
+        localDisp.y / (Math.abs(p.parentScale.y) > 0.01 ? p.parentScale.y : 1),
+        localDisp.z / (Math.abs(p.parentScale.z) > 0.01 ? p.parentScale.z : 1)
+      );
+      p.obj.position.copy(p.origPos).add(localDisp);
+
+      if (k > 0.02) {
+        const curW = p.origWorldPos.clone().add(worldDisp);
+        linePts.push(p.origWorldPos.x, p.origWorldPos.y, p.origWorldPos.z, curW.x, curW.y, curW.z);
+      }
     }
     if (p.obj.isMesh && p.obj.material && !/_GLASS$|_INTERIOR$|_FRAME$/.test(p.name)) {
-      const wantX = st.xray;
+      const isSel = !!(st.selPart && p.name === st.selPart);
+      const dimOthers = !!(st.selPart && !isSel && !st.xray);
+      const wantX = st.xray || dimOthers;
       p.obj.material.transparent = wantX ? true : p.origTransp;
-      p.obj.material.opacity = wantX ? 0.34 : p.origOpacity;
+      p.obj.material.opacity = st.xray ? (isSel ? 0.92 : 0.28) : (dimOthers ? 0.36 : p.origOpacity);
+      if (p.obj.material.emissive) {
+        if (isSel) p.obj.material.emissive.set(PALETTE.YELLOW);
+        else if (p.origEmissive) p.obj.material.emissive.copy(p.origEmissive);
+        if ('emissiveIntensity' in p.obj.material) p.obj.material.emissiveIntensity = isSel ? 0.45 : 0;
+      }
       p.obj.material.needsUpdate = true;
+    }
+  }
+
+  if (st.guideLines) {
+    st.guideLines.visible = k > 0.02 && linePts.length >= 6;
+    if (st.guideLines.visible) {
+      st.guideLines.geometry.dispose();
+      const g = new THREE.BufferGeometry();
+      g.setAttribute('position', new THREE.Float32BufferAttribute(linePts, 3));
+      st.guideLines.geometry = g;
     }
   }
 }
 
-function drawLabCanvas(cv, mId, val) {
-  const ctx = cv?.getContext?.('2d');
-  if (!ctx) return;
-  const W = cv.width;
-  const H = cv.height;
-  ctx.fillStyle = PALETTE.UI_INK;
-  ctx.fillRect(0, 0, W, H);
-  ctx.strokeStyle = PALETTE.STEEL;
-  ctx.lineWidth = 1;
-  for (let x = 40; x < W - 20; x += 40) {
-    ctx.beginPath();
-    ctx.moveTo(x, 20);
-    ctx.lineTo(x, H - 30);
-    ctx.stroke();
-  }
-  for (let y = 20; y < H - 30; y += 30) {
-    ctx.beginPath();
-    ctx.moveTo(40, y);
-    ctx.lineTo(W - 20, y);
-    ctx.stroke();
-  }
-
-  let status = '';
-  let warn = false;
-  ctx.strokeStyle = PALETTE.YELLOW_LT;
-  ctx.lineWidth = 3;
-  ctx.beginPath();
-  if (mId === 'exc') {
-    const f = +(336 / Math.max(1.5, val)).toFixed(1);
-    for (let x = 0; x <= 60; x++) {
-      const r = 2.0 + (x / 60) * 3.5;
-      const px = 40 + (x / 60) * (W - 70);
-      const py = H - 35 - Math.min(1, 336 / r / 180) * (H - 65);
-      if (x === 0) ctx.moveTo(px, py);
-      else ctx.lineTo(px, py);
-    }
-    ctx.stroke();
-    status = `半径 ${val.toFixed(1)}m · 斗齿切削力 ${f} kN (src: 教学简化)`;
-  } else if (mId === 'loa') {
-    const margin = Math.max(0, Math.round(100 - (val / 3.4) * 58));
-    warn = margin < 55;
-    for (let x = 0; x <= 60; x++) {
-      const h = 0.4 + (x / 60) * 3.0;
-      const px = 40 + (x / 60) * (W - 70);
-      const py = H - 35 - ((100 - (h / 3.4) * 58) / 100) * (H - 65);
-      if (x === 0) ctx.moveTo(px, py);
-      else ctx.lineTo(px, py);
-    }
-    ctx.stroke();
-    status = `举升 ${val.toFixed(1)}m · 抗侧翻稳度 ${margin}%${warn ? ' (请降斗慢行!)' : ''} (src: 教学简化)`;
-  } else if (mId === 'drl') {
-    const risk = Math.min(100, Math.max(0, Math.round((val - 12) * 3.8)));
-    warn = risk > 35;
-    for (let x = 0; x <= 60; x++) {
-      const rpm = 6 + (x / 60) * 30;
-      const px = 40 + (x / 60) * (W - 70);
-      const py = H - 35 - (Math.min(100, Math.max(0, (rpm - 12) * 3.8)) / 100) * (H - 65);
-      if (x === 0) ctx.moveTo(px, py);
-      else ctx.lineTo(px, py);
-    }
-    ctx.stroke();
-    status = `转速 ${val} rpm · 砂层塌孔风险 ${risk}%${warn ? ' (过快易塌孔!)' : ''} (src: 教学简化)`;
-  } else if (mId === 'gar') {
-    const raw = +(val * 2).toFixed(1);
-    const brakeM = +(4.2 + val * 0.75).toFixed(1);
-    warn = val >= 9;
-    for (let x = 0; x <= 60; x++) {
-      const m3 = (x / 60) * 12;
-      const px = 40 + (x / 60) * (W - 70);
-      const py = H - 35 - ((4.2 + m3 * 0.75) / 15) * (H - 65);
-      if (x === 0) ctx.moveTo(px, py);
-      else ctx.lineTo(px, py);
-    }
-    ctx.stroke();
-    status = `压缩 ${val.toFixed(1)}m³ (原垃圾 ${raw}m³) · 制动距离 ${brakeM}m (src: 教学简化)`;
-  } else if (mId === 'rol') {
-    const comp = Math.min(99, Math.round(52 + val * 8.2));
-    warn = val > 6;
-    for (let x = 0; x < 10; x++) {
-      const p = x + 1;
-      const c = Math.min(99, 52 + p * 8.2);
-      const px = 44 + x * ((W - 80) / 10);
-      const bh = (c / 100) * (H - 65);
-      ctx.fillStyle = p > 6 ? PALETTE.UI_WARN : p <= val ? PALETTE.GREEN : PALETTE.STEEL;
-      ctx.fillRect(px, H - 35 - bh, 18, bh);
-    }
-    status = `${val} 遍 · 压实度 ${comp}%${warn ? ' (超过 6 遍易过压开裂!)' : ''} (src: 教学简化)`;
-  } else if (mId === 'mix') {
-    const slump = Math.max(20, Math.round(180 - val * 2.5));
-    warn = val > 35;
-    for (let x = 0; x <= 60; x++) {
-      const m = (x / 60) * 60;
-      const px = 40 + (x / 60) * (W - 70);
-      const py = H - 35 - (Math.max(20, 180 - m * 2.5) / 180) * (H - 65);
-      if (x === 0) ctx.moveTo(px, py);
-      else ctx.lineTo(px, py);
-    }
-    ctx.stroke();
-    status = `停转 ${val} min · 坍落度 ${slump}mm${warn ? ' (初凝结块风险!)' : ''} (src: 教学简化)`;
-  } else if (mId === 'dmp') {
-    const stab = Math.max(10, Math.round(100 - Math.max(0, val - 25) * 2.4));
-    warn = val > 46;
-    for (let x = 0; x <= 60; x++) {
-      const a = 5 + (x / 60) * 50;
-      const px = 40 + (x / 60) * (W - 70);
-      const py = H - 35 - (Math.max(10, 100 - Math.max(0, a - 25) * 2.4) / 100) * (H - 65);
-      if (x === 0) ctx.moveTo(px, py);
-      else ctx.lineTo(px, py);
-    }
-    ctx.stroke();
-    status = `举斗 ${val}° · 抗侧翻稳度 ${stab}%${warn ? ' (停稳平地再卸!)' : ''} (src: 教学简化)`;
+function focusPartByName(partName) {
+  const p = st.parts.find((item) => item.name === partName);
+  if (!p || !p.obj) return false;
+  st.selPart = partName;
+  st.autoSpin = false;
+  st.activeRig?.updateMatrixWorld?.(true);
+  const wp = new THREE.Vector3();
+  if (p.obj.geometry && !p.obj.isInstancedMesh) {
+    if (!p.obj.geometry.boundingBox) p.obj.geometry.computeBoundingBox();
+    p.obj.geometry.boundingBox.getCenter(wp);
+    p.obj.localToWorld(wp);
   } else {
-    const rated = +(480 / Math.max(6, val)).toFixed(1);
-    const pct = Math.round((12 / rated) * 100);
-    warn = pct >= 85;
-    for (let x = 0; x <= 60; x++) {
-      const r = 8 + (x / 60) * 24;
-      const px = 40 + (x / 60) * (W - 70);
-      const py = H - 35 - Math.min(1, 480 / r / 60) * (H - 65);
-      if (x === 0) ctx.moveTo(px, py);
-      else ctx.lineTo(px, py);
-    }
-    ctx.stroke();
-    status = `幅度 ${val}m · 额定载荷 ${rated}t · 当前 12t 占比 ${pct}%${warn ? ' (接近倾覆!)' : ''} (src: 教学简化)`;
+    p.obj.getWorldPosition(wp);
   }
+  st.targetGoal.copy(wp);
+  st.distGoal = Math.max(1.8, Math.min(7.5, (p.radius || 0.9) * 3.0));
+  applyExplodeAndXray();
+  return true;
+}
 
-  ctx.fillStyle = warn ? PALETTE.UI_WARN : PALETTE.UI_TEXT;
-  ctx.font = 'bold 11px sans-serif';
-  ctx.textAlign = 'center';
-  const maxW = W - 16;
-  if (ctx.measureText(status).width > maxW && status.includes(' (src:')) {
-    const [head, tail] = status.split(' (src:');
-    ctx.fillText(head, W / 2, H - 19, maxW);
-    ctx.fillText('(src:' + tail, W / 2, H - 6, maxW);
-  } else {
-    ctx.fillText(status, W / 2, H - 11, maxW);
-  }
-  ctx.textAlign = 'left';
+function resetViewToWhole() {
+  st.selPart = '';
+  st.targetGoal.set(0, 1.8, 0);
+  const box = st.activeRig ? new THREE.Box3().setFromObject(st.activeRig) : null;
+  const size = box ? box.getSize(new THREE.Vector3()) : new THREE.Vector3(4, 4, 4);
+  const span = Math.max(size.x, size.y, size.z, 4);
+  st.distGoal = Math.max(8.2, span * 1.38);
+  applyExplodeAndXray();
 }
 
 function disposeKidActive() {
   if (st.kidDispose) {
     try { st.kidDispose(); } catch (_) {}
     st.kidDispose = null;
+  }
+  if (st.proDispose) {
+    try { st.proDispose(); } catch (_) {}
+    st.proDispose = null;
   }
 }
 
@@ -642,10 +626,10 @@ function renderPanel({ speakKid = false } = {}) {
 
   if (st.tab === 'exploded') {
     const partHtml = st.parts
-      .slice(0, 26)
+      .slice(0, 32)
       .map((p) => {
         const sel = p.name === st.selPart ? ' is-sel' : '';
-        return `<button type="button" class="sd-part${sel}" data-part="${p.name}"><span>${p.name}</span><span>${p.obj.isMesh ? 'Mesh' : 'Group'}</span></button>`;
+        return `<button type="button" class="sd-part${sel}" data-part="${p.name}"><span>${p.labelZh}</span><span style="opacity:0.7;font-size:10px">${sel ? '🎯聚焦中' : '点选放大'}</span></button>`;
       })
       .join('');
     st.panelEl.innerHTML = `
@@ -654,16 +638,24 @@ function renderPanel({ speakKid = false } = {}) {
         <div class="sd-row"><span>3D 爆炸解剖</span><span id="sd-exp-val">${Math.round(st.explode * 100)}%</span></div>
         <input id="sd-exp-slider" class="sd-range" type="range" min="0" max="100" value="${Math.round(st.explode * 100)}" />
         <div class="sd-row">
+          <button type="button" class="sd-btn sd-exp-preset" data-v="0">0% 组装</button>
+          <button type="button" class="sd-btn sd-exp-preset" data-v="0.5">50% 半爆</button>
+          <button type="button" class="sd-btn sd-exp-preset" data-v="1">100% 全爆</button>
+        </div>
+        <div class="sd-row">
           <button id="sd-xray-btn" type="button" class="sd-btn${st.xray ? ' is-active' : ''}">透视外壳</button>
           <button id="sd-spin-btn" type="button" class="sd-btn${st.autoSpin ? ' is-active' : ''}">自动旋转</button>
           <button id="sd-reset-btn" type="button" class="sd-btn">一键复位</button>
         </div>
       </div>
       <div class="sd-card">
-        <div class="sd-row"><strong>总成节点 (${st.parts.length})</strong><span style="font-size:11px">主场景同源模型</span></div>
+        <div class="sd-row"><strong>总成零件 (${st.parts.length})</strong><span style="font-size:11px">点击零件或模型放大细节</span></div>
         ${partHtml}
       </div>`;
     st.panelEl.querySelector('#sd-exp-slider').oninput = (e) => setExplode(Number(e.target.value) / 100);
+    st.panelEl.querySelectorAll('.sd-exp-preset').forEach((b) => {
+      b.onclick = () => setExplode(Number(b.dataset.v));
+    });
     st.panelEl.querySelector('#sd-xray-btn').onclick = () => {
       st.xray = !st.xray;
       applyExplodeAndXray();
@@ -676,13 +668,13 @@ function renderPanel({ speakKid = false } = {}) {
     st.panelEl.querySelector('#sd-reset-btn').onclick = () => {
       st.explode = 0;
       st.xray = false;
-      st.selPart = '';
-      applyExplodeAndXray();
+      resetViewToWhole();
       renderPanel();
     };
     st.panelEl.querySelectorAll('.sd-part').forEach((btn) => {
       btn.onclick = () => {
-        st.selPart = btn.dataset.part;
+        if (st.selPart === btn.dataset.part) resetViewToWhole();
+        else focusPartByName(btn.dataset.part);
         renderPanel();
       };
     });
@@ -693,23 +685,34 @@ function renderPanel({ speakKid = false } = {}) {
     }
     const mIdx = Math.max(0, ORDER.indexOf(st.machId));
     st.cardIdx = Math.max(0, Math.min(Math.max(0, cards.length - 1), st.cardIdx));
-    cards.forEach((_, idx) => {
-      if (idx === st.cardIdx) window.EM?.score?.markCard?.(mIdx * 3 + idx);
-    });
+    window.EM?.score?.markCard?.(mIdx * 3 + st.cardIdx);
     window.EM?.ui?.syncUi?.(true);
     const kindZh = { principle: '原理', structure: '结构', process: '工序' };
-    st.panelEl.innerHTML = cards
-      .map(
-        (c, idx) => `
-      <div class="sd-card${idx === st.cardIdx ? ' is-active' : ''}" data-cidx="${idx}">
-        <div class="sd-row"><strong>${c.title}</strong><span class="sd-tag">${kindZh[c.kind] || c.kind}</span></div>
-        <div style="font-size:12px;line-height:1.5">${c.body}</div>
-        <div style="font-size:11px;color:var(--yellow-lt)">小贴士：${c.fact}</div>
-        <div style="font-size:11px;opacity:0.75">${c.src || '数值为教学简化'}</div>
-      </div>`
-      )
+    const card = cards[st.cardIdx] || cards[0];
+    const pills = cards
+      .map((c, idx) => `<button type="button" class="sd-btn${idx === st.cardIdx ? ' is-active' : ''}" data-cidx="${idx}">${kindZh[c.kind] || c.kind}</button>`)
       .join('');
-    st.panelEl.querySelectorAll('.sd-card').forEach((el) => {
+    st.panelEl.innerHTML = card
+      ? `<div class="sd-card is-active">
+          <div class="sd-row"><strong>${meta.zh} · 工程图解</strong><span class="sd-tag">${kindZh[card.kind] || card.kind}</span></div>
+          <div class="sd-kid-pills">${pills}</div>
+          <canvas id="sd-pro-cv" class="sd-pro-cv" width="320" height="176"></canvas>
+          <strong style="font-size:14px;color:var(--yellow-lt)">${card.title}</strong>
+          <div style="font-size:12.5px;line-height:1.5">${card.body}</div>
+          <div class="sd-pro-fact">💡 ${card.fact}</div>
+          <div class="sd-row" style="margin-top:2px">
+            <button id="sd-go-lab" type="button" class="sd-btn is-active" style="flex:1">🔬 做 2D 小实验</button>
+            <button id="sd-go-exp" type="button" class="sd-btn" style="flex:1">🧩 看 3D 解剖</button>
+          </div>
+          <div style="font-size:10px;opacity:0.7">${card.src || '数值为教学简化'}</div>
+        </div>`
+      : '';
+    const proCv = st.panelEl.querySelector('#sd-pro-cv');
+    if (proCv && card) {
+      const diag = startProCardDiagram(proCv, st.machId, card.kind || 'principle');
+      st.proDispose = diag?.dispose || null;
+    }
+    st.panelEl.querySelectorAll('[data-cidx]').forEach((el) => {
       el.onclick = () => {
         st.cardIdx = Number(el.dataset.cidx) || 0;
         window.EM?.score?.markCard?.(mIdx * 3 + st.cardIdx);
@@ -717,6 +720,10 @@ function renderPanel({ speakKid = false } = {}) {
         renderPanel();
       };
     });
+    const goLab = st.panelEl.querySelector('#sd-go-lab');
+    if (goLab) goLab.onclick = () => { st.tab = 'lab'; updateTopBar(); renderPanel(); };
+    const goExp = st.panelEl.querySelector('#sd-go-exp');
+    if (goExp) goExp.onclick = () => { st.tab = 'exploded'; updateTopBar(); renderPanel(); };
   } else if (st.tab === 'stickers') {
     renderStickerBook(st.panelEl, {
       onSelectCard: (machId, cidx) => {
@@ -754,20 +761,28 @@ function renderPanel({ speakKid = false } = {}) {
     window.EM?.score?.recordLab?.(lab.id);
     st.panelEl.innerHTML = `
       <div class="sd-card">
-        <div class="sd-row"><strong>${lab.title}</strong><span class="sd-tag">2D 实验</span></div>
-        <canvas id="sd-lab-cv" width="300" height="210" style="width:100%;height:auto;border:1px solid var(--steel);border-radius:4px"></canvas>
+        <div class="sd-row"><strong>${lab.title}</strong><span class="sd-tag">图解 + 曲线</span></div>
+        <canvas id="sd-lab-cv" width="360" height="280" style="width:100%;height:auto;border:1px solid var(--steel);border-radius:4px"></canvas>
         <div class="sd-row"><span>${lab.label}</span><strong id="sd-lab-val">${v}</strong></div>
         <input id="sd-lab-slider" class="sd-range" type="range" min="${lab.min}" max="${lab.max}" step="${lab.step}" value="${v}" />
+        <div class="sd-row">
+          <button id="sd-lab-reset" type="button" class="sd-btn">恢复默认参数</button>
+          <button id="sd-lab-cards" type="button" class="sd-btn">返回原理卡</button>
+        </div>
       </div>`;
     const cv = st.panelEl.querySelector('#sd-lab-cv');
-    drawLabCanvas(cv, st.machId, v);
+    drawProLabWithDiagram(cv, st.machId, v);
     st.panelEl.querySelector('#sd-lab-slider').oninput = (e) => {
       const nv = Number(e.target.value);
       st.labVals[st.machId] = nv;
       const valEl = st.panelEl.querySelector('#sd-lab-val');
       if (valEl) valEl.textContent = String(nv);
-      drawLabCanvas(cv, st.machId, nv);
+      drawProLabWithDiagram(cv, st.machId, nv);
     };
+    const rBtn = st.panelEl.querySelector('#sd-lab-reset');
+    if (rBtn) rBtn.onclick = () => { st.labVals[st.machId] = lab.def; renderPanel(); };
+    const cBtn = st.panelEl.querySelector('#sd-lab-cards');
+    if (cBtn) cBtn.onclick = () => { st.tab = 'cards'; updateTopBar(); renderPanel(); };
   }
 }
 
@@ -816,7 +831,12 @@ function ensureDom() {
     <div class="sd-body">
       <div class="sd-view">
         <canvas id="studio-cv"></canvas>
-        <div class="sd-overlay"><span>拖拽旋转 · 滚轮缩放 · Esc 返回</span></div>
+        <div class="sd-overlay">
+          <button type="button" id="sd-zoom-in" class="sd-btn">＋ 放大</button>
+          <button type="button" id="sd-zoom-out" class="sd-btn">－ 缩小</button>
+          <button type="button" id="sd-cam-reset" class="sd-btn">↺ 复位视角</button>
+          <span>点击零件聚焦放大 · 拖拽旋转</span>
+        </div>
       </div>
       <div class="sd-side"></div>
     </div>`;
@@ -849,6 +869,10 @@ function ensureDom() {
       disposeKidActive();
       stopVoice();
       st.tab = b.dataset.tab;
+      if (st.tab !== 'exploded' && st.explode > 0) {
+        st.explode = 0;
+        resetViewToWhole();
+      }
       updateTopBar();
       renderPanel({ speakKid: st.tab === 'cards' });
     };
@@ -856,30 +880,95 @@ function ensureDom() {
   const closeBtn = root.querySelector('#sd-close-btn');
   if (closeBtn) closeBtn.onclick = () => close();
 
+  const sdRay = new THREE.Raycaster();
+  const sdPtrs = new Map();
+  let sdPinch0 = 0;
+  let sdDist0 = st.distGoal;
   let dragging = false;
+  let panMode = false;
+  let downX = 0;
+  let downY = 0;
   let lx = 0;
   let ly = 0;
+
+  root.querySelector('#sd-zoom-in')?.addEventListener('click', () => {
+    st.distGoal = Math.max(1.4, st.distGoal * 0.78);
+  });
+  root.querySelector('#sd-zoom-out')?.addEventListener('click', () => {
+    st.distGoal = Math.min(26, st.distGoal * 1.25);
+  });
+  root.querySelector('#sd-cam-reset')?.addEventListener('click', () => {
+    resetViewToWhole();
+    renderPanel();
+  });
+
+  st.canvasEl.addEventListener('contextmenu', (e) => e.preventDefault());
   st.canvasEl.addEventListener('pointerdown', (e) => {
+    sdPtrs.set(e.pointerId, { x: e.clientX, y: e.clientY });
+    if (sdPtrs.size === 2) {
+      const pts = [...sdPtrs.values()];
+      sdPinch0 = Math.hypot(pts[0].x - pts[1].x, pts[0].y - pts[1].y);
+      sdDist0 = st.distGoal;
+      dragging = false;
+      return;
+    }
     dragging = true;
-    lx = e.clientX;
-    ly = e.clientY;
+    panMode = e.button === 2 || e.shiftKey;
+    downX = lx = e.clientX;
+    downY = ly = e.clientY;
     st.autoSpin = false;
   });
   window.addEventListener('pointermove', (e) => {
-    if (!dragging || !st.open) return;
-    st.yaw -= (e.clientX - lx) * 0.008;
-    st.pitch = Math.max(0.08, Math.min(1.25, st.pitch + (e.clientY - ly) * 0.006));
+    if (sdPtrs.has(e.pointerId)) sdPtrs.set(e.pointerId, { x: e.clientX, y: e.clientY });
+    if (!st.open) return;
+    if (sdPtrs.size === 2 && sdPinch0 > 4) {
+      const pts = [...sdPtrs.values()];
+      const cur = Math.hypot(pts[0].x - pts[1].x, pts[0].y - pts[1].y);
+      if (cur > 4) st.distGoal = Math.max(1.4, Math.min(26, sdDist0 * (sdPinch0 / cur)));
+      return;
+    }
+    if (!dragging) return;
+    const dx = e.clientX - lx;
+    const dy = e.clientY - ly;
+    if (panMode) {
+      const sc = st.distGoal * 0.0022;
+      st.targetGoal.x -= Math.cos(st.yaw) * dx * sc;
+      st.targetGoal.z += Math.sin(st.yaw) * dx * sc;
+      st.targetGoal.y = Math.max(-1, Math.min(10, st.targetGoal.y + dy * sc));
+    } else {
+      st.yaw -= dx * 0.008;
+      st.pitch = Math.max(0.06, Math.min(1.35, st.pitch + dy * 0.006));
+    }
     lx = e.clientX;
     ly = e.clientY;
   });
-  window.addEventListener('pointerup', () => {
+  window.addEventListener('pointerup', (e) => {
+    sdPtrs.delete(e.pointerId);
+    if (sdPtrs.size < 2) sdPinch0 = 0;
+    if (dragging && !panMode && st.open && Math.hypot(e.clientX - downX, e.clientY - downY) < 6 && st.camera && st.activeRig) {
+      const r = st.canvasEl.getBoundingClientRect();
+      const ndc = new THREE.Vector2(((e.clientX - r.left) / r.width) * 2 - 1, -((e.clientY - r.top) / r.height) * 2 + 1);
+      sdRay.setFromCamera(ndc, st.camera);
+      const hits = sdRay.intersectObjects(st.parts.map((p) => p.obj), false);
+      if (hits.length) {
+        const nm = hits[0].object?.name;
+        if (nm) {
+          focusPartByName(nm);
+          renderPanel();
+        }
+      }
+    }
+    dragging = false;
+  });
+  window.addEventListener('pointercancel', (e) => {
+    sdPtrs.delete(e.pointerId);
     dragging = false;
   });
   st.canvasEl.addEventListener(
     'wheel',
     (e) => {
       e.preventDefault();
-      st.dist = Math.max(3.5, Math.min(18, st.dist * (e.deltaY > 0 ? 1.08 : 0.92)));
+      st.distGoal = Math.max(1.4, Math.min(26, st.distGoal * (e.deltaY > 0 ? 1.09 : 0.91)));
     },
     { passive: false }
   );
@@ -915,21 +1004,24 @@ function tickStudio(now) {
       st.camera.aspect = w / h;
       st.camera.updateProjectionMatrix();
     }
-    const cy = 2.0;
+    st.dist += (st.distGoal - st.dist) * Math.min(1, dt * 8);
+    st.target.lerp(st.targetGoal, Math.min(1, dt * 8));
     const rH = st.dist * Math.cos(st.pitch);
     const rV = st.dist * Math.sin(st.pitch);
-    st.camera.position.set(Math.sin(st.yaw) * rH, cy + rV, Math.cos(st.yaw) * rH);
-    st.camera.lookAt(0, cy, 0);
+    st.camera.position.set(st.target.x + Math.sin(st.yaw) * rH, st.target.y + rV, st.target.z + Math.cos(st.yaw) * rH);
+    st.camera.lookAt(st.target);
     st.renderer.render(st.scene, st.camera);
   }
   st.rafId = requestAnimationFrame(tickStudio);
 }
 
 export function open(machId = 'exc', tab = 'exploded', cardIdx = 0) {
+  if (window.EM?.startScreen?.isOpen?.()) window.EM.startScreen.enter({ silent: true });
   disposeKidActive();
   stopVoice();
   st.machId = getMachine(machId) ? machId : listMachines()[0]?.id || 'exc';
   st.tab = ['exploded', 'cards', 'lab', 'stickers'].includes(tab) ? tab : 'exploded';
+  if (st.tab !== 'exploded') st.explode = 0;
   st.cardIdx = Math.max(0, Math.min(2, Number(cardIdx) || 0));
   if (!st.open && window.EM?.core?.state) {
     st.prevPaused = !!window.EM.core.state.paused;
@@ -983,6 +1075,12 @@ export function selectMachine(id) {
 export function setExplode(v) {
   st.explode = Math.max(0, Math.min(1, Number(v) || 0));
   applyExplodeAndXray();
+  if (st.selPart) {
+    focusPartByName(st.selPart);
+  } else {
+    const baseDist = Math.max(8.2, (st.modelSpan || 5) * 1.38);
+    st.distGoal = +(baseDist * (1 + st.explode * 0.42)).toFixed(2);
+  }
   const valEl = st.panelEl?.querySelector?.('#sd-exp-val');
   if (valEl) valEl.textContent = `${Math.round(st.explode * 100)}%`;
   const slEl = st.panelEl?.querySelector?.('#sd-exp-slider');
@@ -1000,6 +1098,9 @@ export function getStats() {
     machId: st.machId,
     tab: st.tab,
     explode: st.explode,
+    dist: st.dist,
+    distGoal: st.distGoal,
+    selPart: st.selPart,
     partsCount: st.parts.length,
     labsCount: listLabs().length,
     ageMode: getAgeMode(),
@@ -1012,6 +1113,8 @@ export const studioDrawer = {
   close,
   selectMachine,
   setExplode,
+  focusPart: focusPartByName,
+  resetView: resetViewToWhole,
   isOpen,
   getStats
 };

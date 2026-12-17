@@ -13,9 +13,21 @@ import {
 } from '../../geo/builder.js';
 
 const MIX_CFG = {
-  SPAWN: [18.5, 0, 23.5],
-  PLANT_WP: [26.0, -26.5],
-  POUR_WPS: [[14.5, 13.5], [18.5, 22.0], [12.0, 16.5]],
+  SPAWN: [20.5, 0, -31.0],
+  PLANT_WP: [20.5, -31.0],
+  CITY_DEPOT: [53.5, 1.5],
+  EXIT_CHAIN: [[34.5, 4.5], [41.5, 4.5], [53.5, 1.5]],
+  RETURN_CHAIN: [[41.5, 4.5], [34.5, 4.5]],
+  POUR_WPS: [[18.0, -2.5], [24.5, -6.5], [4.0, 2.2]],
+  POUR_BY_PHASE: [
+    [[18.0, -2.5], [24.5, -6.5]],
+    [[18.0, -2.5], [24.5, -6.5]],
+    [[19.5, -2.5], [25.0, -6.5], [-12.0, -2.5]],
+    [[17.5, -2.5], [25.0, -6.5], [4.0, 2.2]],
+    [[25.0, -6.5], [14.5, 2.5]],
+    [[25.0, -6.5], [14.5, 2.5], [-10.0, 3.0]],
+    [[25.0, -6.5], [14.5, 2.5], [-10.0, 3.0]]
+  ],
   CAP_M3: 9.0,
   MAX_V: 5.2,
   ACCEL: 2.6,
@@ -23,7 +35,15 @@ const MIX_CFG = {
   MAX_STEER: 0.48,
   WHEEL_R: 0.50,
   WB: 4.35,
-  STAGE_ZH: { LOAD_PLANT: '搅拌站接料', HAUL_MIX: '搅拌运输', POUR: '溜槽浇筑', RINSE: '返程冲洗' }
+  STAGE_ZH: {
+    LOAD_PLANT: '搅拌站接料',
+    HAUL_MIX: '搅拌运输',
+    POUR: '溜槽浇筑',
+    RINSE: '返程冲洗',
+    CITY_EXIT: '出东门补料',
+    CITY_LOAD: '城东补给接料',
+    CITY_RETURN: '搅拌返场'
+  }
 };
 
 function makeMixDecalMat(THREE, P) {
@@ -247,7 +267,7 @@ function buildMixDrumChain(THREE, root, mats, P) {
     bandPts2.push([Math.cos(a2) * r, Math.sin(a2) * r, z]);
   }
   const stripeGeo = mergeGeos(THREE, [hoseGeo(THREE, bandPts1, 0.055, 28, 6), hoseGeo(THREE, bandPts2, 0.055, 28, 6)]);
-  stickPivot.add(makeMesh(THREE, 'MIX_DRUM_STRIPES', stripeGeo, mats.body));
+  stickPivot.add(makeMesh(THREE, 'MIX_DRUM_STRIPES', stripeGeo, mats.stripe || mats.bodyDk));
 
   // Top feed hopper + rear discharge collector ring mounted on boomPivot
   const hopperGeo = mergeGeos(THREE, [
@@ -266,7 +286,7 @@ function buildMixDrumChain(THREE, root, mats, P) {
     extrudeBevel(THREE, [[-0.24, -0.10], [0.24, -0.10], [0.20, 0.14], [0.14, 0.14], [0.16, -0.02], [-0.16, -0.02], [-0.14, 0.14], [-0.20, 0.14]], 1.42, 0.015, 'z').translate(0, 0, 0.70),
     extrudeBevel(THREE, [[-0.18, -0.08], [0.18, -0.08], [0.14, 0.10], [-0.14, 0.10]], 0.55, 0.01, 'z').translate(0, -0.16, 1.38)
   ]);
-  const chute = makeMesh(THREE, 'MIX_CHUTE', chuteGeo, mats.body);
+  const chute = makeMesh(THREE, 'MIX_CHUTE', chuteGeo, mats.bodyDk);
   chute.rotation.x = 0.46;
   bucketPivot.add(chute);
 
@@ -349,6 +369,9 @@ export function buildMixModule() {
     pouring: false,
     pourPulseT: 0,
     dryRisk: 0,
+    aiPath: null,
+    aiWpIdx: 0,
+    chainIdx: 0,
     keys: {}
   };
 
@@ -395,8 +418,10 @@ export function buildMixModule() {
     if (dist <= arrR) return true;
     const err = normAngle(Math.atan2(-dx, -dz) - r.rotation.y);
     const fwd = Math.abs(err) <= 1.8;
-    const thr = fwd ? Math.min(0.85, Math.max(0.35, dist * 0.14)) : -0.45;
-    const str = Math.max(-1, Math.min(1, (fwd ? err : -normAngle(err + Math.PI)) * 1.4));
+    let thr = fwd ? Math.min(0.85, Math.max(0.35, dist * 0.14)) : -0.45;
+    let str = Math.max(-1, Math.min(1, (fwd ? err : -normAngle(err + Math.PI)) * 1.4));
+    const safe = window.EM?.ai?.steerSafe?.('mix', tx, tz, thr, str);
+    if (safe) { thr = safe.thr; str = safe.str; }
     stepDrive(dt, thr, str);
     return false;
   }
@@ -425,30 +450,71 @@ export function buildMixModule() {
     return mixSt.stage === 'POUR' || mixSt.pouring;
   }
 
+  function drivePath(dt, tx, tz, arrR = 2.0, pathOpts = null) {
+    const r = mixSt.rig.root;
+    const dist = Math.hypot(tx - r.position.x, tz - r.position.z);
+    if (dist <= arrR) {
+      mixSt.aiPath = null;
+      return true;
+    }
+    if (dist > 9.5 && window.EM?.ai?.findPath) {
+      if (!mixSt.aiPath || Math.hypot(mixSt.aiPath[mixSt.aiPath.length - 1].x - tx, mixSt.aiPath[mixSt.aiPath.length - 1].z - tz) > 2.5) {
+        mixSt.aiPath = window.EM.ai.findPath(r.position.x, r.position.z, tx, tz, pathOpts);
+        mixSt.aiWpIdx = mixSt.aiPath.length > 1 ? 1 : 0;
+      }
+      const wp = mixSt.aiPath[Math.min(mixSt.aiWpIdx, mixSt.aiPath.length - 1)];
+      if (wp && Math.hypot(wp.x - r.position.x, wp.z - r.position.z) <= 2.4 && mixSt.aiWpIdx < mixSt.aiPath.length - 1) {
+        mixSt.aiWpIdx++;
+      }
+      const cur = mixSt.aiPath[Math.min(mixSt.aiWpIdx, mixSt.aiPath.length - 1)];
+      if (cur) {
+        driveTo(dt, cur.x, cur.z, 1.4);
+        return false;
+      }
+    }
+    mixSt.aiPath = null;
+    return driveTo(dt, tx, tz, arrR);
+  }
+
   function stepMixAI(dt) {
     mixSt.stageT += dt;
     mixSt.pouring = false;
+    const r = mixSt.rig.root;
+    const phaseIdx = Math.min(MIX_CFG.POUR_BY_PHASE.length - 1, Math.max(0, window.EM?.ai?.getPhase?.()?.idx || 0));
+    const pourList = MIX_CFG.POUR_BY_PHASE[phaseIdx] || MIX_CFG.POUR_WPS;
     const intent = window.EM?.ai?.getIntent?.('mix');
     if (intent) {
       if (driveTo(dt, intent.tx, intent.tz, intent.arrivalR || 1.6)) {
         stepDrive(dt, 0, 0);
+        if ((intent.mode === 'parade' || intent.mode === 'garage') && Number.isFinite(intent.yaw)) {
+          const dy = normAngle(intent.yaw - r.rotation.y);
+          r.rotation.y += Math.sign(dy) * Math.min(Math.abs(dy), 1.8 * dt);
+          if (intent.mode === 'garage') mixSt.stage = 'GARAGE_STANDBY';
+        }
+        mixSt.chuteDeployed = false;
         window.EM?.ai?.notifyArrived?.('mix');
       }
       return;
     }
+    if (mixSt.stage === 'GARAGE_STANDBY') {
+      mixSt.stage = 'LOAD_PLANT';
+      mixSt.stageT = 0;
+    }
     if (mixSt.stage === 'LOAD_PLANT') {
-      if (driveTo(dt, MIX_CFG.PLANT_WP[0], MIX_CFG.PLANT_WP[1], 2.2)) {
+      if (drivePath(dt, MIX_CFG.PLANT_WP[0], MIX_CFG.PLANT_WP[1], 2.4)) {
         stepDrive(dt, 0, 0);
-        mixSt.loadM3 = Math.min(MIX_CFG.CAP_M3, mixSt.loadM3 + 2.5 * dt);
+        mixSt.loadM3 = Math.min(MIX_CFG.CAP_M3, mixSt.loadM3 + 2.8 * dt);
         if (mixSt.loadM3 >= MIX_CFG.CAP_M3 - 0.05) {
+          mixSt.aiPath = null;
           mixSt.stage = 'HAUL_MIX';
           mixSt.stageT = 0;
         }
       }
     } else if (mixSt.stage === 'HAUL_MIX') {
-      const wp = MIX_CFG.POUR_WPS[mixSt.pourIdx % MIX_CFG.POUR_WPS.length];
-      if (driveTo(dt, wp[0], wp[1], 2.0)) {
+      const wp = pourList[mixSt.pourIdx % pourList.length];
+      if (drivePath(dt, wp[0], wp[1], 2.4)) {
         stepDrive(dt, 0, 0);
+        mixSt.aiPath = null;
         mixSt.stage = 'POUR';
         mixSt.stageT = 0;
         mixSt.chuteDeployed = true;
@@ -462,12 +528,48 @@ export function buildMixModule() {
         mixSt.pouring = false;
         mixSt.chuteDeployed = false;
         mixSt.pouredTotal += 3.5;
+        window.EM?.workflow?.recordConcretePoured?.(3.5, r.position.x, r.position.z);
         mixSt.pourIdx++;
-        mixSt.stage = 'RINSE';
+        mixSt.aiPath = null;
+        if (phaseIdx >= 2 && phaseIdx <= 6 && mixSt.pourIdx % 2 === 1) {
+          mixSt.chainIdx = 0;
+          mixSt.stage = 'CITY_EXIT';
+        } else {
+          mixSt.stage = 'RINSE';
+        }
         mixSt.stageT = 0;
       }
+    } else if (mixSt.stage === 'CITY_EXIT') {
+      const wp = MIX_CFG.EXIT_CHAIN[Math.min(mixSt.chainIdx, MIX_CFG.EXIT_CHAIN.length - 1)];
+      const opts = mixSt.chainIdx === 0 ? { allowEastGate: true, machineId: 'mix' } : null;
+      if (drivePath(dt, wp[0], wp[1], 2.4, opts) || mixSt.stageT > 10) {
+        mixSt.stageT = 0;
+        mixSt.aiPath = null;
+        if (mixSt.chainIdx < MIX_CFG.EXIT_CHAIN.length - 1) mixSt.chainIdx++;
+        else mixSt.stage = 'CITY_LOAD';
+      }
+    } else if (mixSt.stage === 'CITY_LOAD') {
+      stepDrive(dt, 0, 0);
+      mixSt.loadM3 = Math.min(MIX_CFG.CAP_M3, mixSt.loadM3 + 4.5 * dt);
+      if (mixSt.stageT >= 1.8) {
+        mixSt.loadM3 = MIX_CFG.CAP_M3;
+        window.EM?.workflow?.recordCitySupply?.('concrete', 6.0);
+        mixSt.chainIdx = 0;
+        mixSt.aiPath = null;
+        mixSt.stage = 'CITY_RETURN';
+        mixSt.stageT = 0;
+      }
+    } else if (mixSt.stage === 'CITY_RETURN') {
+      const wp = MIX_CFG.RETURN_CHAIN[Math.min(mixSt.chainIdx, MIX_CFG.RETURN_CHAIN.length - 1)];
+      if (drivePath(dt, wp[0], wp[1], 2.4, { allowEastGate: true, machineId: 'mix' }) || mixSt.stageT > 9) {
+        mixSt.stageT = 0;
+        mixSt.aiPath = null;
+        if (mixSt.chainIdx < MIX_CFG.RETURN_CHAIN.length - 1) mixSt.chainIdx++;
+        else mixSt.stage = 'HAUL_MIX';
+      }
     } else {
-      if (driveTo(dt, MIX_CFG.SPAWN[0], MIX_CFG.SPAWN[2], 2.2)) {
+      if (drivePath(dt, MIX_CFG.PLANT_WP[0], MIX_CFG.PLANT_WP[1], 2.4)) {
+        mixSt.aiPath = null;
         mixSt.stage = 'LOAD_PLANT';
         mixSt.stageT = 0;
       }
@@ -484,6 +586,18 @@ export function buildMixModule() {
       keys.KeyR = false;
       mixSt.drumFast = !mixSt.drumFast;
     }
+    const r = mixSt.rig.root;
+    const atCitySupply = Math.hypot(r.position.x - MIX_CFG.CITY_DEPOT[0], r.position.z - MIX_CFG.CITY_DEPOT[1]) < 7.5;
+    if (keys.Space && atCitySupply) {
+      mixSt.loadM3 = MIX_CFG.CAP_M3;
+      mixSt.pouring = false;
+      window.EM?.workflow?.recordCitySupply?.('concrete', 6.0);
+      window.EM?.audio?.playSfx?.('dump');
+      window.EM?.core?.emit?.('player:process', { kind: 'mix-city', machine: 'mix', work: 24 });
+      window.EM?.toast?.('✅ 已在城市商砼补给站完成商砼补料！', 2400);
+      keys.Space = false;
+      return;
+    }
     mixSt.pouring = !!(keys.Space && mixSt.loadM3 > 0.05);
     if (mixSt.pouring) {
       const prev = mixSt.loadM3;
@@ -491,6 +605,8 @@ export function buildMixModule() {
       mixSt.pouredTotal += prev - mixSt.loadM3;
       emitPourParticles(dt);
       if (mixSt.loadM3 <= 0.05) {
+        const r = mixSt.rig.root;
+        window.EM?.workflow?.recordConcretePoured?.(3.5, r.position.x, r.position.z);
         mixSt.loadM3 = MIX_CFG.CAP_M3;
         window.EM?.audio?.playSfx?.('dump');
         window.EM?.core?.emit?.('player:process', { kind: 'mix-pour', machine: 'mix', work: 18 });
@@ -531,6 +647,10 @@ export function buildMixModule() {
     rig.stickPivot.rotation.z = mixSt.drumAngle;
     rig.bucketPivot.rotation.y = mixSt.chuteYaw;
     rig.load.visible = mixSt.pouring;
+    if (mixSt.pouring) {
+      const s = 0.85 + Math.sin(mixSt.drumAngle * 3.0) * 0.2;
+      rig.load.scale.set(s, 1.35, s);
+    }
     groundMix(rig);
 
     const hm = typeof document !== 'undefined' && document.getElementById('hud-mach');
@@ -576,6 +696,7 @@ export function buildMixModule() {
       mixSt.ctrlMode = m || (mixSt.ctrlMode === 'AI' ? 'PLAYER' : 'AI');
     },
     isImmobileDuringWork,
+    isOnShuttle: () => (window.EM?.ai?.getPhase?.()?.idx || 0) < 7,
     onWallHit(nx, nz) {
       const r = mixSt.rig?.root;
       if (!r) return;

@@ -2,6 +2,7 @@ import { PALETTE } from '../geo/palette.js';
 import { getActiveProject } from '../registries/projectRegistry.js';
 import { SUPERMARKET_STATICS } from '../projects/supermarket/index.js';
 import { buildSupermarketBuilding } from '../projects/supermarket/building.js';
+import { destructiblesApi } from './destructibles.js';
 
 const PR_MACH_IDS = ['exc', 'loa', 'drl', 'gar', 'rol', 'crn', 'mix', 'dmp'];
 const PR_SEEDS = [
@@ -10,19 +11,22 @@ const PR_SEEDS = [
   ['crate', -16.5, 19.5], ['crate', -15.2, 20.2], ['crate', 15.5, 16.5], ['crate', 25.5, 4.5], ['crate', -18.0, 17.5],
   ['rock', 1.5, 14.5], ['rock', 5.0, 15.2], ['rock', -8.5, 15.8], ['rock', 10.5, 18.5], ['rock', -10.5, 11.8]
 ];
-const PR_CFG = { TOWER: [-27.0, -7.5], GATE: [-37.1, 7.0], WASH: [-30.5, 7.0], BLD: [3.0, -17.0], OFFICE: [-27.5, -24.5], YARD: [-24.0, 26.0], SAND_YARD: [-10.5, 28.5], REBAR: [-27.5, -15.5], PARK: [29.0, 26.5], CRANE: [34.0, -24.0], PLANT: [28.0, -31.8], HULL_R: 2.25 };
+const PR_CFG = { TOWER: [-27.0, -7.5], GATE: [-37.1, 7.0], GATE_EAST: [37.1, 4.5], WASH: [-30.5, 7.0], BLD: [3.0, -17.0], OFFICE: [-27.5, -24.5], YARD: [-24.0, 26.0], SAND_YARD: [-10.5, 28.5], REBAR: [-27.5, -15.5], PARK: [29.0, 26.5], CRANE: [34.0, -24.0], PLANT: [28.0, -31.8], HULL_R: 2.25 };
 const PR_ZONES = [
-  ['A 基坑开挖', 3.0, 13.5, 9.0, 6.4, 'UI_WARN'], ['B 土方装运', -12.0, 15.0, 12.0, 7.0, 'YELLOW'],
-  ['C 桩基成孔', 26.5, 11.5, 8.0, 7.4, 'SKY_LOW'], ['D 清运通道', -23.5, 6.0, 7.0, 16.0, 'GREEN'],
-  ['E 地坪压实', 6.0, 23.5, 14.0, 6.0, 'CONCRETE'], ['F 钢构吊装', 30.5, 1.5, 8.0, 10.0, 'RUST']
+  ['A 主体基坑开挖', -12.0, -2.5, 8.0, 6.0, 'UI_WARN'], ['B 土方装车区', -13.5, 6.5, 8.0, 7.0, 'YELLOW'],
+  ['C 主体桩基成孔', 18.5, -1.65, 8.5, 5.5, 'SKY_LOW'], ['D 废料清运出城', -23.5, 6.0, 7.5, 17.0, 'GREEN'],
+  ['E 便道地坪压实', 2.5, 6.5, 22.0, 7.0, 'CONCRETE'], ['F 主体钢构吊装', 26.8, -2.2, 8.0, 8.5, 'RUST']
 ];
 const prSt = {
   mounted: false, hooked: false, keysBound: false, group: null,
   items: [], hits: 0, slumps: 0, slumpM3: 0, slumpAcc: 0, bldPhase: 0, phaseOverride: null,
-  fac: { tower: true, gate: false, wash: false, gateManual: null, washManual: null },
-  gateArm: null, gateAng: 0, towerLamps: [], towerBeam: null, washMist: [], bldStages: [], bldMeshes: [], bldMerged: null, bldScaff: null,
+  fac: { tower: true, gate: false, gateEast: false, wash: false, gateManual: null, gateEastManual: null, washManual: null },
+  gateArm: null, gateAng: 0, gateEastArm: null, gateEastAng: 0, towerLamps: [], towerBeam: null, washMist: [], bldStages: [], bldMeshes: [], bldMerged: null, bldScaff: null,
   pBoard: null, pBoardMesh: null, progBoard: null, lastPct: -1, lastDone: false, propIms: null, propDummy: null,
-  activeZone: null, activeZoneIdx: -1, celebrate: null, flagsIm: null, flagDummy: null, updateFlags: null, staticGeos: null, t: 0
+  activeZone: null, activeZoneIdx: -1, celebrate: null, flagsIm: null, flagDummy: null, updateFlags: null, staticGeos: null,
+  wfMounds: { spoil: null, waste: null, sand: null, debrisW: null, debrisE: null },
+  pileCollarsIm: null, pileDummy: null, concretePoursIm: null, concreteDummy: null, beamsIm: null, beamDummy: null,
+  lastPitSync: -1, t: 0
 };
 
 function prClamp(v, lo, hi) { return v < lo ? lo : (v > hi ? hi : v); }
@@ -60,20 +64,30 @@ function prBuildProps(THREE, root) {
   prSt.propIms = {
     cone: [mkIm(prMergeGeos(THREE, [
       prBakeColor(THREE, prExtrudeBox(THREE, 0.46, 0.05, 0.46), 'IRON'),
-      prBakeColor(THREE, new THREE.ConeGeometry(0.18, 0.68, 10).translate(0, 0.36, 0), 'UI_WARN'),
-      prBakeColor(THREE, new THREE.CylinderGeometry(0.11, 0.14, 0.16, 10).translate(0, 0.42, 0), 'UI_TEXT')
+      prBakeColor(THREE, new THREE.ConeGeometry(0.18, 0.68, 10).translate(0, 0.36, 0), 'ORANGE'),
+      prBakeColor(THREE, new THREE.CylinderGeometry(0.11, 0.14, 0.16, 10).translate(0, 0.42, 0), 'CREAM')
     ]), vMat, cnt.cone)],
     crate: [mkIm(prMergeGeos(THREE, [
-      prBakeColor(THREE, prExtrudeBox(THREE, 0.78, 0.66, 0.78), 'RUST'),
-      prBakeColor(THREE, prExtrudeBox(THREE, 0.82, 0.1, 0.82, false).translate(0, 0.28, 0), 'STEEL')
+      prBakeColor(THREE, prExtrudeBox(THREE, 0.78, 0.66, 0.78), 'TERRACOTTA'),
+      prBakeColor(THREE, prExtrudeBox(THREE, 0.82, 0.1, 0.82, false).translate(0, 0.28, 0), 'GOLD')
     ]), vMat, cnt.crate)],
     rock: [mkIm(new THREE.IcosahedronGeometry(0.32, 0).scale(1.15, 0.78, 0.95).translate(0, 0.23, 0), prMat(THREE, 'ROCK'), cnt.rock)]
   };
   const ki = { cone: 0, crate: 0, rock: 0 };
   prSt.items = PR_SEEDS.map(([kind, x, z], i) => {
     const y = window.EM.world?.sampleHeight?.(x, z) || 0, [r, m] = spec[kind];
-    const p = { id: i, kind, kIdx: ki[kind]++, r, m, x, y, z, rx: 0, rz: 0, vx: 0, vy: 0, vz: 0, vrx: 0, vrz: 0 };
-    prSyncProp(p); return p;
+    const kIdx = ki[kind]++;
+    const p = { id: i, kind, kIdx, r, m, x, y, z, rx: 0, rz: 0, vx: 0, vy: 0, vz: 0, vrx: 0, vrz: 0 };
+    p._dest = destructiblesApi.register({
+      id: `site_${kind}_${kIdx}`,
+      kind,
+      x, y, z, r, m,
+      im: prSt.propIms[kind][0],
+      idx: kIdx,
+      prItem: p
+    });
+    prSyncProp(p);
+    return p;
   });
   Object.values(prSt.propIms).flat().forEach((im) => { im.instanceMatrix.needsUpdate = true; });
 }
@@ -83,13 +97,38 @@ function prBuildFacilities(THREE, root) {
   const tg = new THREE.Group(); tg.name = 'SITE_TOWER';
   const ty = window.EM.world?.sampleHeight?.(...PR_CFG.TOWER) || 0;
   tg.position.set(PR_CFG.TOWER[0], ty, PR_CFG.TOWER[1]);
-  addS(new THREE.CylinderGeometry(0.1, 0.14, 6.2, 8).translate(0, 3.1, 0), PR_CFG.TOWER[0], ty, PR_CFG.TOWER[1], 'STEEL');
+  const poleMesh = new THREE.Mesh(
+    prMergeGeos(THREE, [
+      prBakeColor(THREE, new THREE.CylinderGeometry(0.1, 0.14, 6.2, 8).translate(0, 3.1, 0), 'STEEL'),
+      prBakeColor(THREE, prExtrudeBox(THREE, 0.34, 0.12, 0.9, false).translate(0.15, 6.0, 0), 'IRON')
+    ]),
+    new THREE.MeshToonMaterial({ vertexColors: true })
+  );
+  tg.add(poleMesh);
   const beam = new THREE.Mesh(new THREE.ConeGeometry(4.2, 6.2, 16, 1, true), new THREE.MeshBasicMaterial({ color: P.YELLOW_LT, transparent: true, opacity: 0.18 }));
   beam.position.set(1.2, 3.1, 0); beam.rotation.z = 0.38;
   prSt.towerBeam = beam;
-  const lpIm = new THREE.InstancedMesh(prExtrudeBox(THREE, 0.28, 0.24, 0.26, false), new THREE.MeshBasicMaterial({ color: P.YELLOW_LT }), 2), pd = new THREE.Object3D();
-  [-0.32, 0.32].forEach((lz, i) => { pd.position.set(0.25, 6.1, lz); pd.updateMatrix(); lpIm.setMatrixAt(i, pd.matrix); });
-  lpIm.instanceMatrix.needsUpdate = true; tg.add(beam, lpIm); prSt.towerLamps = [lpIm];
+  const lpIm = new THREE.InstancedMesh(prExtrudeBox(THREE, 0.28, 0.24, 0.26, false), new THREE.MeshBasicMaterial({ color: P.UI_TEXT }), 2), pd = new THREE.Object3D();
+  const cYel = new THREE.Color(P.YELLOW_LT);
+  [-0.32, 0.32].forEach((lz, i) => {
+    pd.position.set(0.25, 6.1, lz); pd.updateMatrix();
+    lpIm.setMatrixAt(i, pd.matrix);
+    lpIm.setColorAt(i, cYel);
+  });
+  lpIm.instanceMatrix.needsUpdate = true;
+  if (lpIm.instanceColor) lpIm.instanceColor.needsUpdate = true;
+  tg.add(beam, lpIm); prSt.towerLamps = [lpIm];
+  destructiblesApi.register({
+    id: 'site_tower',
+    kind: 'tower',
+    x: PR_CFG.TOWER[0], y: ty, z: PR_CFG.TOWER[1], ry: 0, r: 0.55,
+    mesh: tg,
+    bulbIm: lpIm,
+    bulbIndices: [0, 1],
+    syncBulbMatrix: false,
+    beam
+  });
+
   const gg = new THREE.Group(); gg.name = 'SITE_GATE';
   const gy = window.EM.world?.sampleHeight?.(...PR_CFG.GATE) || 0;
   gg.position.set(PR_CFG.GATE[0], gy, PR_CFG.GATE[1]);
@@ -97,6 +136,31 @@ function prBuildFacilities(THREE, root) {
   const arm = new THREE.Group(); arm.position.set(0, 1.15, -1.7);
   const bar = new THREE.Mesh(prExtrudeBox(THREE, 0.12, 0.12, 3.5, false), prMat(THREE, 'UI_WARN')); bar.position.set(0, -0.06, 1.75);
   arm.add(bar); gg.add(arm); prSt.gateArm = arm;
+  destructiblesApi.register({
+    id: 'gate_arm_west',
+    kind: 'gateArm',
+    x: PR_CFG.GATE[0], y: gy, z: PR_CFG.GATE[1], ry: 0, r: 1.55,
+    mesh: arm,
+    localPos: [0, 1.15, -1.7],
+    isClosed: () => !prSt.fac.gate && prSt.gateAng > -0.6
+  });
+
+  const ggE = new THREE.Group(); ggE.name = 'SITE_GATE_EAST';
+  const gyE = window.EM.world?.sampleHeight?.(...PR_CFG.GATE_EAST) || 0;
+  ggE.position.set(PR_CFG.GATE_EAST[0], gyE, PR_CFG.GATE_EAST[1]);
+  [-1.8, 1.8].forEach((dz) => addS(new THREE.CylinderGeometry(0.11, 0.12, 1.6, 8).translate(0, 0.8, dz), PR_CFG.GATE_EAST[0], gyE, PR_CFG.GATE_EAST[1], 'ORANGE'));
+  const armE = new THREE.Group(); armE.position.set(0, 1.15, -1.7);
+  const barE = new THREE.Mesh(prExtrudeBox(THREE, 0.12, 0.12, 3.5, false), prMat(THREE, 'ORANGE')); barE.position.set(0, -0.06, 1.75);
+  armE.add(barE); ggE.add(armE); prSt.gateEastArm = armE;
+  destructiblesApi.register({
+    id: 'gate_arm_east',
+    kind: 'gateArm',
+    x: PR_CFG.GATE_EAST[0], y: gyE, z: PR_CFG.GATE_EAST[1], ry: 0, r: 1.55,
+    mesh: armE,
+    localPos: [0, 1.15, -1.7],
+    isClosed: () => !prSt.fac.gateEast && prSt.gateEastAng > -0.6
+  });
+
   const wg = new THREE.Group(); wg.name = 'SITE_WASH';
   const wy = window.EM.world?.sampleHeight?.(...PR_CFG.WASH) || 0, wx = PR_CFG.WASH[0], wz = PR_CFG.WASH[1];
   wg.position.set(wx, wy, wz);
@@ -125,15 +189,23 @@ function prBuildFacilities(THREE, root) {
   const fx = -35.0, fz = 0.8, fy = window.EM.world?.sampleHeight?.(fx, fz) || 0;
   addS(prExtrudeBox(THREE, 1.18, 0.24, 1.18, false), fx, fy, fz, 'CONCRETE');
   addS(prExtrudeBox(THREE, 0.76, 0.22, 0.76, false).translate(0, 0.24, 0), fx, fy, fz, 'CONCRETE');
-  addS(new THREE.CylinderGeometry(0.052, 0.088, 6.7, 8).translate(0, 3.65, 0), fx, fy, fz, 'STEEL');
-  addS(new THREE.SphereGeometry(0.13, 8, 6).translate(0, 7.06, 0), fx, fy, fz, 'YELLOW_LT');
+  const flagParts = [
+    prBakeColor(THREE, new THREE.CylinderGeometry(0.052, 0.088, 6.7, 8).translate(0, 3.65, 0), 'STEEL'),
+    prBakeColor(THREE, new THREE.SphereGeometry(0.13, 8, 6).translate(0, 7.06, 0), 'GOLD')
+  ];
   for (let s = 0; s < 3; s++) {
     const fdx = 0.36 + s * 0.56, fdz = (s % 2 ? 0.07 : -0.04);
-    addS(prExtrudeBox(THREE, 0.58, 0.36, 0.04, false).rotateY(s % 2 ? -0.14 : 0.12).translate(fdx, 6.32, fdz), fx, fy, fz, 'UI_WARN');
-    addS(prExtrudeBox(THREE, 0.58, 0.22, 0.045, false).rotateY(s % 2 ? -0.14 : 0.12).translate(fdx, 6.1, fdz), fx, fy, fz, 'YELLOW_LT');
-    addS(prExtrudeBox(THREE, 0.58, 0.34, 0.04, false).rotateY(s % 2 ? -0.14 : 0.12).translate(fdx, 5.76, fdz), fx, fy, fz, 'UI_WARN');
+    flagParts.push(
+      prBakeColor(THREE, prExtrudeBox(THREE, 0.58, 0.36, 0.04, false).rotateY(s % 2 ? -0.14 : 0.12).translate(fdx, 6.32, fdz), 'RED'),
+      prBakeColor(THREE, prExtrudeBox(THREE, 0.58, 0.22, 0.045, false).rotateY(s % 2 ? -0.14 : 0.12).translate(fdx, 6.1, fdz), 'GOLD'),
+      prBakeColor(THREE, prExtrudeBox(THREE, 0.58, 0.34, 0.04, false).rotateY(s % 2 ? -0.14 : 0.12).translate(fdx, 5.76, fdz), 'ORANGE')
+    );
   }
-  root.add(tg, gg, wg);
+  const flagMesh = new THREE.Mesh(prMergeGeos(THREE, flagParts), new THREE.MeshToonMaterial({ vertexColors: true }));
+  flagMesh.name = 'SITE_FLAGPOLE';
+  flagMesh.position.set(fx, fy, fz);
+  destructiblesApi.register({ id: 'site_flagpole', kind: 'flagpole', x: fx, y: fy, z: fz, ry: 0, r: 0.42, mesh: flagMesh });
+  root.add(tg, gg, ggE, wg, flagMesh);
 }
 
 function prMergeGeos(THREE, list) {
@@ -203,28 +275,36 @@ function prBuildFenceAndZones(THREE, root) {
   const bk = {};
   const span = (x, z, w, d) => {
     prAddPart(THREE, bk, x, 0.02, z, w, 0.24, d, 'CONCRETE', false);
-    prAddPart(THREE, bk, x, 0.26, z, w, 1.45, d, 'SKY_LOW', false);
-    prAddPart(THREE, bk, x, 1.72, z, w, 0.2, d, 'YELLOW', false);
+    prAddPart(THREE, bk, x, 0.26, z, w, 1.15, d, 'CREAM', false);
+    prAddPart(THREE, bk, x, 1.41, z, w, 0.30, d, 'TEAL', false);
+    prAddPart(THREE, bk, x, 1.72, z, w, 0.20, d, 'ORANGE', false);
   };
-  [[0, -36.0, 76.2, 0.28], [0, 36.0, 76.2, 0.28], [38.0, 0, 0.28, 72.0], [-38.0, -16.1, 0.28, 39.8], [-38.0, 23.1, 0.28, 25.8]].forEach((s) => span(...s));
+  [
+    [0, -36.0, 76.2, 0.28], [0, 36.0, 76.2, 0.28],
+    [38.0, -17.3, 0.28, 37.4], [38.0, 21.8, 0.28, 28.4],
+    [-38.0, -16.1, 0.28, 39.8], [-38.0, 23.1, 0.28, 25.8]
+  ].forEach((s) => span(...s));
   for (const dz of [3.8, 10.2]) prAddPart(THREE, bk, -38.0, 0, dz, 0.58, 4.5, 0.58, 'YELLOW', false);
   prAddPart(THREE, bk, -38.0, 4.15, 7.0, 0.68, 0.72, 7.2, 'IRON', false);
+  for (const dz of [1.3, 7.7]) prAddPart(THREE, bk, 38.0, 0, dz, 0.58, 4.5, 0.58, 'ORANGE', false);
+  prAddPart(THREE, bk, 38.0, 4.15, 4.5, 0.68, 0.72, 7.0, 'IRON', false);
   for (const [rx, rz, rw, rd] of [[-20.5, 4.0, 3.6, 54.0], [32.8, 4.5, 3.4, 34.0], [5.5, 9.3, 56.0, 2.4], [2.5, 31.8, 56.0, 3.2]]) prAddPart(THREE, bk, rx, 0.01, rz, rw, 0.04, rd, 'ROCK', false);
   prAddPart(THREE, bk, -33.2, 0.015, 7.0, 9.8, 0.03, 4.4, 'CONCRETE', false);
+  prAddPart(THREE, bk, 35.2, 0.015, 4.5, 6.2, 0.03, 4.4, 'CONCRETE', false);
   for (let i = -2; i <= 2; i++) prAddPart(THREE, bk, -30.2, 0.032, 7.0 + i * 0.68, 1.55, 0.015, 0.28, 'YELLOW_LT', false);
 
   const og = new THREE.Group(); og.name = 'SITE_OFFICE';
   const [ox, oz] = PR_CFG.OFFICE, oy = window.EM.world?.sampleHeight?.(ox, oz) || 0;
   og.position.set(ox, oy, oz);
   [
-    [0, 0, 0, 7.8, 2.55, 3.3, 'CLOUD', true], [0, 2.55, 0, 8.1, 0.22, 3.5, 'WATER_LT', false],
-    [0, 2.77, 0, 7.8, 2.45, 3.3, 'CLOUD', true], [0, 5.22, 0, 8.3, 0.26, 3.8, 'WATER_LT', false],
+    [0, 0, 0, 7.8, 2.55, 3.3, 'CREAM', true], [0, 2.55, 0, 8.1, 0.22, 3.5, 'TEAL', false],
+    [0, 2.77, 0, 7.8, 2.45, 3.3, 'CREAM', true], [0, 5.22, 0, 8.3, 0.26, 3.8, 'ROYAL_BLUE', false],
     [-1.2, 0.95, 1.67, 4.2, 0.95, 0.08, 'GLASS', false], [0.2, 3.6, 1.67, 5.6, 0.95, 0.08, 'GLASS', false],
-    [-3.1, 0.1, 1.68, 0.9, 1.95, 0.08, 'YELLOW_DK', false], [-3.1, 2.8, 1.68, 0.9, 1.95, 0.08, 'YELLOW_DK', false],
-    [0, 2.65, 2.0, 7.8, 0.14, 0.85, 'STEEL', false], [0, 3.45, 2.4, 7.8, 0.06, 0.06, 'YELLOW', false],
+    [-3.1, 0.1, 1.68, 0.9, 1.95, 0.08, 'ORANGE', false], [-3.1, 2.8, 1.68, 0.9, 1.95, 0.08, 'ORANGE', false],
+    [0, 2.65, 2.0, 7.8, 0.14, 0.85, 'STEEL', false], [0, 3.45, 2.4, 7.8, 0.06, 0.06, 'GOLD', false],
     [4.25, 1.3, 0, 0.75, 0.14, 2.8, 'IRON', false], [2.4, 3.8, -1.72, 0.72, 0.52, 0.26, 'STEEL', false], [3.3, 3.8, -1.72, 0.72, 0.52, 0.26, 'STEEL', false]
   ].forEach(([x, y, z, w, h, d, k, bv]) => prAddPart(THREE, bk, ox + x, oy + y, oz + z, w, h, d, k, bv));
-  for (let bx = -3.6; bx <= 3.6; bx += 1.2) prAddPart(THREE, bk, ox + bx, oy + 2.79, oz + 2.4, 0.05, 0.7, 0.05, 'YELLOW', false);
+  for (let bx = -3.6; bx <= 3.6; bx += 1.2) prAddPart(THREE, bk, ox + bx, oy + 2.79, oz + 2.4, 0.05, 0.7, 0.05, 'GOLD', false);
   for (const sx of [-2.4, -0.8, 0.8, 2.4]) prAddPart(THREE, bk, ox + sx, oy + 5.46, oz + 1.66, 0.08, 1.14, 0.08, 'STEEL', false);
   prAddPart(THREE, bk, ox, oy + 5.56, oz + 1.66, 5.45, 0.07, 0.07, 'STEEL', false);
   prAddPart(THREE, bk, ox, oy + 6.56, oz + 1.66, 5.45, 0.07, 0.07, 'STEEL', false);
@@ -236,9 +316,9 @@ function prBuildFenceAndZones(THREE, root) {
   oCtx.fillStyle = P.YELLOW_LT; oCtx.font = 'bold 44px sans-serif'; oCtx.textAlign = 'center'; oCtx.textBaseline = 'middle';
   oCtx.fillText('项目经理部', 256, 38);
   oCtx.fillStyle = P.UI_TEXT; oCtx.font = 'bold 21px sans-serif'; oCtx.fillText('工程指挥中心 · SITE HQ', 256, 78);
-  oCtx.fillStyle = P.WATER; oCtx.fillRect(0, 104, 512, 56);
-  oCtx.fillStyle = P.YELLOW; oCtx.fillRect(0, 104, 512, 5); oCtx.fillRect(0, 155, 512, 5);
-  oCtx.fillStyle = P.YELLOW_LT; oCtx.font = 'bold 24px sans-serif'; oCtx.fillText('安全第一 · 预防为主 · 标准化文明工地', 256, 132);
+  oCtx.fillStyle = P.TEAL; oCtx.fillRect(0, 104, 512, 56);
+  oCtx.fillStyle = P.GOLD; oCtx.fillRect(0, 104, 512, 5); oCtx.fillRect(0, 155, 512, 5);
+  oCtx.fillStyle = P.CREAM; oCtx.font = 'bold 24px sans-serif'; oCtx.fillText('安全第一 · 预防为主 · 标准化文明工地', 256, 132);
   const oTopG = new THREE.PlaneGeometry(5.35, 1.04).rotateX(-0.18).translate(0, 6.08, 1.74), oUv1 = oTopG.attributes.uv;
   for (let v = 0; v < oUv1.count; v++) oUv1.setY(v, (56 + oUv1.getY(v) * 104) / 160);
   const oRailG = new THREE.PlaneGeometry(7.3, 0.50).translate(0, 3.13, 2.45), oUv2 = oRailG.attributes.uv;
@@ -266,6 +346,14 @@ function prBuildFenceAndZones(THREE, root) {
   for (let v = 0; v < guv.count; v++) guv.setXY(v, guv.getX(v), 1 - (192 + (1 - guv.getY(v)) * 64) / 256);
   zGeos.push(gSign);
   fg.add(new THREE.Mesh(prMergeGeos(THREE, zGeos), new THREE.MeshBasicMaterial({ map: new THREE.CanvasTexture(zCv) })));
+  const eGateSign = new THREE.Mesh(
+    new THREE.PlaneGeometry(5.6, 0.75),
+    new THREE.MeshBasicMaterial({ map: prMakeDynBanner(THREE, 384, 64, '东材料通道 · 建材/商砼出入口').tex, side: THREE.DoubleSide })
+  );
+  eGateSign.name = 'SITE_GATE_EAST_SIGN';
+  eGateSign.rotation.y = -Math.PI * 0.5;
+  eGateSign.position.set(37.62, 4.2, 4.5);
+  fg.add(eGateSign);
   const azGeo = new THREE.BufferGeometry();
   azGeo.setAttribute('position', new THREE.BufferAttribute(new Float32Array(24), 3));
   azGeo.setIndex([0, 4, 1, 1, 4, 5, 1, 5, 2, 2, 5, 6, 2, 6, 3, 3, 6, 7, 3, 7, 0, 0, 7, 4]);
@@ -304,10 +392,10 @@ function prBuildSiteDetails(THREE, root) {
   for (let i = 0; i < 4; i++) prSt.staticGeos.push(prBakeColor(THREE, prExtrudeBox(THREE, 1.1, 0.72, 0.9, false).translate(yx + 1.7 + (i % 2) * 1.25, yy, yz + 1.0 + (i >> 1) * 1.05), 'RUST_DK'));
   for (let i = 0; i < 5; i++) prSt.staticGeos.push(prBakeColor(THREE, new THREE.IcosahedronGeometry(0.45, 0).scale(1.15, 0.42, 0.85).rotateY(i * 0.4).translate(yx - 2.4 + (i % 3) * 0.78, yy + 0.19 + Math.floor(i / 3) * 0.32, yz + 1.4 + (i % 2) * 0.45), 'CONCRETE'));
   const [sx, sz] = PR_CFG.REBAR, sy = window.EM.world?.sampleHeight?.(sx, sz) || 0;
-  for (const px of [-2.4, 2.4]) for (const pz of [-1.5, 1.5]) prSt.staticGeos.push(prBakeColor(THREE, new THREE.CylinderGeometry(0.1, 0.1, 2.6, 6).translate(sx + px, sy + 1.3, sz + pz), 'YELLOW'));
-  prSt.staticGeos.push(prBakeColor(THREE, prExtrudeBox(THREE, 5.6, 0.14, 3.8, false).rotateX(0.08).translate(sx, sy + 2.65, sz), 'WATER_LT'));
+  for (const px of [-2.4, 2.4]) for (const pz of [-1.5, 1.5]) prSt.staticGeos.push(prBakeColor(THREE, new THREE.CylinderGeometry(0.1, 0.1, 2.6, 6).translate(sx + px, sy + 1.3, sz + pz), 'ORANGE'));
+  prSt.staticGeos.push(prBakeColor(THREE, prExtrudeBox(THREE, 5.6, 0.14, 3.8, false).rotateX(0.08).translate(sx, sy + 2.65, sz), 'TEAL'));
   prSt.staticGeos.push(prBakeColor(THREE, prExtrudeBox(THREE, 3.8, 0.78, 0.9, false).translate(sx, sy, sz - 0.3), 'IRON'));
-  for (let ri = 0; ri < 4; ri++) prSt.staticGeos.push(prBakeColor(THREE, new THREE.CylinderGeometry(0.055, 0.055, 3.6, 6).rotateZ(Math.PI * 0.5).translate(sx, sy + 0.84, sz - 0.55 + ri * 0.16), 'RUST_DK'));
+  for (let ri = 0; ri < 4; ri++) prSt.staticGeos.push(prBakeColor(THREE, new THREE.CylinderGeometry(0.055, 0.055, 3.6, 6).rotateZ(Math.PI * 0.5).translate(sx, sy + 0.84, sz - 0.55 + ri * 0.16), 'TERRACOTTA'));
 
   const [tcx, tcz] = PR_CFG.CRANE, tcy = window.EM.world?.sampleHeight?.(tcx, tcz) || 0;
   const addSt = (g, k) => prSt.staticGeos.push(prBakeColor(THREE, g, k));
@@ -392,93 +480,305 @@ function prBuildSiteDetails(THREE, root) {
 
   const pg = new THREE.Group(); pg.name = 'SITE_POWER';
   const wPts = [];
-  [-30, -15, 0, 15, 30].forEach((pz) => {
-    prSt.staticGeos.push(prBakeColor(THREE, new THREE.CylinderGeometry(0.14, 0.18, 7.6, 8).translate(-39.7, 3.8, pz), 'CONCRETE'));
-    prSt.staticGeos.push(prBakeColor(THREE, prExtrudeBox(THREE, 1.8, 0.14, 0.16, false).translate(-39.7, 7.1, pz), 'STEEL'));
-  });
   for (const wx of [-40.4, -39.0]) for (let s = 0; s < 4; s++) for (let k = 0; k < 8; k++) {
     const u0 = k / 8, u1 = (k + 1) / 8;
     wPts.push(new THREE.Vector3(wx, 7.1 - Math.sin(u0 * Math.PI) * 0.6, -30 + (s + u0) * 15), new THREE.Vector3(wx, 7.1 - Math.sin(u1 * Math.PI) * 0.6, -30 + (s + u1) * 15));
   }
-  pg.add(new THREE.LineSegments(new THREE.BufferGeometry().setFromPoints(wPts), new THREE.LineBasicMaterial({ color: P.IRON })));
+  const wireObj = new THREE.LineSegments(new THREE.BufferGeometry().setFromPoints(wPts), new THREE.LineBasicMaterial({ color: P.IRON }));
+  wireObj.name = 'SITE_POWER_WIRES';
+  pg.add(wireObj);
+  const pPoleGeo = prMergeGeos(THREE, [
+    prBakeColor(THREE, new THREE.CylinderGeometry(0.14, 0.18, 7.6, 8).translate(0, 3.8, 0), 'CONCRETE'),
+    prBakeColor(THREE, prExtrudeBox(THREE, 1.8, 0.14, 0.16, false).translate(0, 7.1, 0), 'STEEL')
+  ]);
+  const powerPolesIm = new THREE.InstancedMesh(pPoleGeo, new THREE.MeshToonMaterial({ vertexColors: true }), 5);
+  powerPolesIm.name = 'SITE_POWER_POLES';
+  powerPolesIm.frustumCulled = false;
+  pg.add(powerPolesIm);
+  [-30, -15, 0, 15, 30].forEach((pz, idx) => {
+    destructiblesApi.register({
+      id: `site_power_pole_${idx}`,
+      kind: 'powerPole',
+      x: -39.7, y: 0, z: pz, ry: 0, r: 0.45,
+      im: powerPolesIm,
+      idx,
+      wireObj
+    });
+  });
 
   const pk = new THREE.Group(); pk.name = 'SITE_PARK';
   const [pkx, pkz] = PR_CFG.PARK;
   prSt.staticGeos.push(prBakeColor(THREE, prExtrudeBox(THREE, 7.4, 0.06, 7.2, false).translate(pkx, 0, pkz), 'ASPHALT'));
   for (let i = 0; i < 5; i++) prSt.staticGeos.push(prBakeColor(THREE, prExtrudeBox(THREE, 0.12, 0.02, 4.4, false).translate(pkx - 2.7 + i * 1.35, 0.06, pkz), 'UI_TEXT'));
-  [pkx - 2.02, pkx + 0.68].forEach((cx) => {
-    prSt.staticGeos.push(prBakeColor(THREE, prExtrudeBox(THREE, 1.18, 0.56, 2.8, true).translate(cx, 0.24, pkz), 'STEEL'));
-    prSt.staticGeos.push(prBakeColor(THREE, prExtrudeBox(THREE, 1.04, 0.46, 1.45, true).translate(cx, 0.80, pkz + 0.2), 'RUST'));
-    for (const dx of [-0.6, 0.6]) for (const dz of [-0.9, 0.9]) prSt.staticGeos.push(prBakeColor(THREE, new THREE.CylinderGeometry(0.24, 0.24, 0.16, 8).rotateZ(Math.PI * 0.5).translate(cx + dx, 0.24, pkz + dz), 'IRON'));
+  [
+    [pkx - 2.02, 'TEAL', 'CREAM'],
+    [pkx + 0.68, 'CORAL', 'CREAM']
+  ].forEach(([cx, bodyCol, topCol], idx) => {
+    const carParts = [
+      prBakeColor(THREE, prExtrudeBox(THREE, 1.18, 0.56, 2.8, true).translate(0, 0.24, 0), bodyCol),
+      prBakeColor(THREE, prExtrudeBox(THREE, 1.04, 0.46, 1.45, true).translate(0, 0.80, 0.2), topCol)
+    ];
+    for (const dx of [-0.6, 0.6]) for (const dz of [-0.9, 0.9]) {
+      carParts.push(prBakeColor(THREE, new THREE.CylinderGeometry(0.24, 0.24, 0.16, 8).rotateZ(Math.PI * 0.5).translate(dx, 0.24, dz), 'IRON'));
+    }
+    const carMesh = new THREE.Mesh(prMergeGeos(THREE, carParts), new THREE.MeshToonMaterial({ vertexColors: true }));
+    carMesh.name = `SITE_PARK_CAR_${idx}`;
+    carMesh.position.set(cx, 0, pkz);
+    pk.add(carMesh);
+    destructiblesApi.register({
+      id: `site_park_car_${idx}`,
+      kind: 'parkedCar',
+      x: cx, y: 0, z: pkz, ry: 0, r: 1.55,
+      mesh: carMesh
+    });
   });
   root.add(yg, bg, pg, pk);
+
+  // Dynamic Interaction Hubs: Waste Transfer Bunker, Spoil Staging Pad, Sand Cushion Pad, Material Signboards, Pile Collars
+  const ig = new THREE.Group();
+  ig.name = 'SITE_INTERACTION_HUBS';
+  let signSeq = 0;
+  const mkPadSign = (x, z, l1, l2, rotY = 0) => {
+    const signG = new THREE.Group();
+    signG.position.set(x, 0, z);
+    signG.rotation.y = rotY;
+    const post = new THREE.Mesh(new THREE.CylinderGeometry(0.06, 0.07, 1.55, 6), prMat(THREE, 'STEEL'));
+    post.position.set(0, 0.77, 0);
+    signG.add(post);
+    const mat = prMakeBannerMat(THREE, 256, 72, l1, l2);
+    const m = new THREE.Mesh(new THREE.PlaneGeometry(2.4, 0.72), mat);
+    m.position.set(0, 1.72, 0.05);
+    signG.add(m);
+    ig.add(signG);
+    destructiblesApi.register({
+      id: `site_sign_${signSeq++}`,
+      kind: 'sign',
+      labelZh: l1,
+      x, y: 0, z, ry: rotY, r: 0.55,
+      mesh: signG
+    });
+  };
+  // Waste Transfer Bunker at (-25.5, 15.5)
+  prSt.staticGeos.push(prBakeColor(THREE, prExtrudeBox(THREE, 6.2, 0.12, 5.4, false).translate(-25.5, 0.01, 15.5), 'CONCRETE'));
+  prSt.staticGeos.push(prBakeColor(THREE, prExtrudeBox(THREE, 6.2, 0.42, 0.28, false).translate(-25.5, 0.12, 18.06), 'RUST_DK'));
+  prSt.staticGeos.push(prBakeColor(THREE, prExtrudeBox(THREE, 0.28, 0.42, 5.1, false).translate(-28.46, 0.12, 15.5), 'RUST_DK'));
+  mkPadSign(-28.4, 18.1, '废料中转处理区', '运沙车卸渣 → 垃圾车装运出城', 0.4);
+  const wasteGeo = prMergeGeos(THREE, [
+    prBakeColor(THREE, new THREE.IcosahedronGeometry(1.55, 0).scale(1.35, 0.65, 1.15).translate(0, 0.42, 0), 'RUST_DK'),
+    prBakeColor(THREE, new THREE.IcosahedronGeometry(1.05, 0).scale(1.2, 0.75, 0.95).translate(0.65, 0.52, -0.35), 'CONCRETE')
+  ]);
+  const wasteMound = new THREE.Mesh(wasteGeo, new THREE.MeshToonMaterial({ vertexColors: true }));
+  wasteMound.name = 'WF_WASTE_MOUND';
+  wasteMound.position.set(-25.8, 0.12, 15.8);
+  ig.add(wasteMound);
+  prSt.wfMounds.waste = wasteMound;
+
+  // Pit Spoil Staging Pad at (-13.0, 2.5)
+  prSt.staticGeos.push(prBakeColor(THREE, prExtrudeBox(THREE, 4.8, 0.06, 4.2, false).translate(-13.0, 0.01, 2.5), 'ROCK_DK'));
+  mkPadSign(-15.5, 0.6, '基坑土方接驳点', '挖机挖土 → 装载机装车', 0);
+  const spoilMound = new THREE.Mesh(
+    prBakeColor(THREE, new THREE.IcosahedronGeometry(1.45, 0).scale(1.3, 0.68, 1.1).translate(0, 0.4, 0), 'DIRT_WET'),
+    new THREE.MeshToonMaterial({ vertexColors: true })
+  );
+  spoilMound.name = 'WF_SPOIL_MOUND';
+  spoilMound.position.set(-13.0, 0.05, 2.5);
+  ig.add(spoilMound);
+  prSt.wfMounds.spoil = spoilMound;
+
+  // Building Front Sand Cushion Pad at (3.0, 4.2)
+  prSt.staticGeos.push(prBakeColor(THREE, prExtrudeBox(THREE, 12.0, 0.04, 4.4, false).translate(3.0, 0.01, 4.2), 'DIRT_DRY'));
+  mkPadSign(-3.2, 6.2, '主体垫层料区', '砂石料场 → 压路机压实', 0);
+  const sandMound = new THREE.Mesh(
+    prBakeColor(THREE, new THREE.IcosahedronGeometry(1.6, 0).scale(2.1, 0.42, 1.05).translate(0, 0.25, 0), 'YELLOW_LT'),
+    new THREE.MeshToonMaterial({ vertexColors: true })
+  );
+  sandMound.name = 'WF_SAND_MOUND';
+  sandMound.position.set(3.0, 0.04, 4.2);
+  ig.add(sandMound);
+  prSt.wfMounds.sand = sandMound;
+
+  // Raw Material Interaction Signboards (Sand Intake, Concrete Bay, Steel Bay)
+  mkPadSign(-10.5, 25.4, '原材料·砂石料场', '装载机/运沙车取料供主体', 0);
+  mkPadSign(20.5, -28.6, '原材料·商砼接料区', '搅拌车接料往返主体浇筑', -0.45);
+  mkPadSign(-23.5, -13.2, '原材料·钢构钢筋区', '吊车/装载机驳运至主体', 0.5);
+
+  // Tangible 3D Materials: Rebar & Steel I-Beams Stack (STEEL_BAY & East Crane Pickup), Brick/Block Pallets, Building Edge Debris
+  const addMatGeo = (g, x, y, z, key) => prSt.staticGeos.push(prBakeColor(THREE, g.translate(x, y, z), key));
+  const steelStack = new THREE.Group();
+  steelStack.name = 'WF_STEEL_STACK';
+  for (const [sx, sz, ry] of [[-20.5, -15.5, 0], [25.5, 1.2, Math.PI * 0.5]]) {
+    for (const tz of [-1.2, 1.2]) addMatGeo(prExtrudeBox(THREE, 2.8, 0.14, 0.24, false).rotateY(ry), sx, 0.02, sz + tz, 'RUST_DK');
+    for (let bi = 0; bi < 3; bi++) {
+      const ox = -0.85 + bi * 0.85;
+      addMatGeo(prExtrudeBox(THREE, 0.34, 0.28, 3.8, false).rotateY(ry), sx + ox * Math.cos(ry), 0.18, sz - ox * Math.sin(ry), 'STEEL');
+      addMatGeo(prExtrudeBox(THREE, 0.28, 0.24, 3.8, false).rotateY(ry), sx + ox * Math.cos(ry), 0.48, sz - ox * Math.sin(ry), bi === 1 ? 'YELLOW' : 'STEEL');
+    }
+    for (let ri = 0; ri < 4; ri++) {
+      addMatGeo(new THREE.CylinderGeometry(0.055, 0.055, 3.6, 6).rotateX(Math.PI * 0.5).rotateY(ry), sx - 0.55 + ri * 0.35, 0.78, sz, 'RUST_DK');
+    }
+  }
+  ig.add(steelStack);
+
+  const brickGroup = new THREE.Group();
+  brickGroup.name = 'WF_BRICK_PALLETS';
+  const brickPalletGeo = prMergeGeos(THREE, [
+    prBakeColor(THREE, prExtrudeBox(THREE, 1.8, 0.12, 1.4, false).translate(0, 0.01, 0), 'RUST_DK'),
+    prBakeColor(THREE, prExtrudeBox(THREE, 1.56, 0.22, 1.18, true).translate(0, 0.14, 0), 'TERRACOTTA'),
+    prBakeColor(THREE, prExtrudeBox(THREE, 1.56, 0.22, 1.18, true).translate(0, 0.37, 0), 'CONCRETE'),
+    prBakeColor(THREE, prExtrudeBox(THREE, 1.56, 0.22, 1.18, true).translate(0, 0.60, 0), 'TERRACOTTA')
+  ]);
+  const blockPalletGeo = prMergeGeos(THREE, [
+    prBakeColor(THREE, prExtrudeBox(THREE, 1.4, 0.14, 1.1, true).translate(0, 0.02, 0), 'RUST_DK'),
+    prBakeColor(THREE, prExtrudeBox(THREE, 1.15, 0.24, 0.88, true).translate(0, 0.18, 0), 'CREAM'),
+    prBakeColor(THREE, prExtrudeBox(THREE, 1.15, 0.24, 0.88, true).translate(0, 0.44, 0), 'CREAM')
+  ]);
+  const brickMat = new THREE.MeshToonMaterial({ vertexColors: true });
+  [[-15.5, 22.0], [13.8, 4.6]].forEach(([px, pz], idx) => {
+    const bm = new THREE.Mesh(brickPalletGeo, brickMat);
+    bm.name = `WF_BRICK_PALLET_${idx * 2}`;
+    bm.position.set(px, 0, pz);
+    brickGroup.add(bm);
+    destructiblesApi.register({ id: `site_brick_pallet_${idx * 2}`, kind: 'brickPallet', x: px, y: 0, z: pz, ry: 0, r: 0.9, mesh: bm });
+
+    const cm = new THREE.Mesh(blockPalletGeo, brickMat);
+    cm.name = `WF_BRICK_PALLET_${idx * 2 + 1}`;
+    cm.position.set(px + 1.95, 0, pz);
+    brickGroup.add(cm);
+    destructiblesApi.register({ id: `site_brick_pallet_${idx * 2 + 1}`, kind: 'brickPallet', x: px + 1.95, y: 0, z: pz, ry: 0, r: 0.78, mesh: cm });
+  });
+  ig.add(brickGroup);
+
+  const debrisGeoW = prMergeGeos(THREE, [
+    prBakeColor(THREE, prExtrudeBox(THREE, 1.3, 0.45, 0.95, true).translate(-0.35, 0.02, 0.2), 'RUST'),
+    prBakeColor(THREE, prExtrudeBox(THREE, 1.1, 0.32, 0.75, false).rotateY(0.35).translate(0.45, 0.12, -0.25), 'CONCRETE'),
+    prBakeColor(THREE, new THREE.IcosahedronGeometry(0.62, 0).scale(1.4, 0.55, 1.1).translate(0, 0.3, 0), 'ROCK')
+  ]);
+  const debrisW = new THREE.Mesh(debrisGeoW, new THREE.MeshToonMaterial({ vertexColors: true }));
+  debrisW.name = 'WF_DEBRIS_WEST';
+  debrisW.position.set(-20.0, 0.02, -3.5);
+  const debrisE = new THREE.Mesh(debrisGeoW.clone(), new THREE.MeshToonMaterial({ vertexColors: true }));
+  debrisE.name = 'WF_DEBRIS_EAST';
+  debrisE.position.set(18.5, 0.02, 3.5);
+  ig.add(debrisW, debrisE);
+  prSt.wfMounds.debrisW = debrisW;
+  prSt.wfMounds.debrisE = debrisE;
+
+  // Equipment Garage / Depot (South Wing 5 bays + East Wing 3 bays, open front, extrude-only)
+  const garageG = new THREE.Group();
+  garageG.name = 'SITE_GARAGE';
+  addMatGeo(prExtrudeBox(THREE, 25.4, 0.08, 7.8, false), 8.5, 0.01, 28.8, 'CONCRETE');
+  for (let i = 0; i < 5; i++) {
+    const bx = -1.5 + i * 5.0;
+    addMatGeo(prExtrudeBox(THREE, 3.9, 0.025, 0.14, false), bx, 0.095, 31.8, 'YELLOW_LT');
+    for (const sx of [-1.95, 1.95]) addMatGeo(prExtrudeBox(THREE, 0.14, 0.025, 5.8, false), bx + sx, 0.095, 28.8, 'YELLOW');
+    addMatGeo(prExtrudeBox(THREE, 2.4, 0.16, 0.24, false), bx, 0.09, 31.6, 'IRON');
+  }
+  for (const px of [-3.8, 2.4, 8.5, 14.6, 20.8]) {
+    addMatGeo(new THREE.CylinderGeometry(0.14, 0.16, 5.8, 8), px, 2.95, 32.3, 'STEEL');
+  }
+  addMatGeo(prExtrudeBox(THREE, 25.6, 0.28, 6.2, false).rotateX(-0.04), 8.5, 5.95, 29.8, 'ROYAL_BLUE');
+  addMatGeo(prExtrudeBox(THREE, 25.8, 0.18, 0.35, false), 8.5, 5.98, 26.8, 'ORANGE');
+  mkPadSign(-4.0, 25.1, '工程机械车库', '非当前主力机型在此待机停放', 0);
+
+  addMatGeo(prExtrudeBox(THREE, 7.6, 0.08, 16.0, false), 29.8, 0.01, 14.2, 'CONCRETE');
+  for (const bz of [9.0, 14.5, 19.6]) {
+    addMatGeo(prExtrudeBox(THREE, 0.14, 0.025, 4.1, false), 32.9, 0.095, bz, 'YELLOW_LT');
+    for (const sz of [-2.05, 2.05]) addMatGeo(prExtrudeBox(THREE, 5.8, 0.025, 0.14, false), 29.8, 0.095, bz + sz, 'YELLOW');
+    addMatGeo(prExtrudeBox(THREE, 0.24, 0.16, 2.4, false), 32.7, 0.09, bz, 'IRON');
+  }
+  mkPadSign(26.4, 6.4, '特种机械车位', '钻机 · 起重机 · 搅拌车待机区', -0.65);
+  ig.add(garageG);
+
+  // Drilled Pile Collars InstancedMesh (casing + 4 rebar starter bars + spoil ring)
+  const collarGeo = prMergeGeos(THREE, [
+    prBakeColor(THREE, new THREE.CylinderGeometry(0.76, 0.92, 0.12, 12).translate(0, 0.06, 0), 'DIRT_WET'),
+    prBakeColor(THREE, new THREE.CylinderGeometry(0.55, 0.62, 0.24, 10).translate(0, 0.12, 0), 'CONCRETE'),
+    prBakeColor(THREE, new THREE.CylinderGeometry(0.42, 0.42, 0.28, 10).translate(0, 0.14, 0), 'IRON'),
+    prBakeColor(THREE, new THREE.CylinderGeometry(0.032, 0.032, 0.72, 6).translate(-0.22, 0.38, -0.22), 'RUST_DK'),
+    prBakeColor(THREE, new THREE.CylinderGeometry(0.032, 0.032, 0.72, 6).translate(0.22, 0.38, -0.22), 'RUST_DK'),
+    prBakeColor(THREE, new THREE.CylinderGeometry(0.032, 0.032, 0.72, 6).translate(-0.22, 0.38, 0.22), 'RUST_DK'),
+    prBakeColor(THREE, new THREE.CylinderGeometry(0.032, 0.032, 0.72, 6).translate(0.22, 0.38, 0.22), 'RUST_DK')
+  ]);
+  const pileIm = new THREE.InstancedMesh(collarGeo, new THREE.MeshToonMaterial({ vertexColors: true }), 16);
+  pileIm.name = 'WF_PILE_COLLARS';
+  pileIm.frustumCulled = false;
+  const pd = new THREE.Object3D();
+  pd.scale.set(0, 0, 0);
+  pd.updateMatrix();
+  for (let i = 0; i < 16; i++) pileIm.setMatrixAt(i, pd.matrix);
+  pileIm.instanceMatrix.needsUpdate = true;
+  ig.add(pileIm);
+  prSt.pileCollarsIm = pileIm;
+  prSt.pileDummy = pd;
+
+  // Fresh Concrete Pour Pads InstancedMesh
+  const pourGeo = prMergeGeos(THREE, [
+    prBakeColor(THREE, prExtrudeBox(THREE, 2.2, 0.12, 2.2, true).translate(0, 0.02, 0), 'CONCRETE'),
+    prBakeColor(THREE, new THREE.CylinderGeometry(0.75, 0.95, 0.09, 10).translate(0, 0.14, 0), 'CLOUD')
+  ]);
+  const concreteIm = new THREE.InstancedMesh(pourGeo, new THREE.MeshToonMaterial({ vertexColors: true }), 16);
+  concreteIm.name = 'WF_CONCRETE_POURS';
+  concreteIm.frustumCulled = false;
+  for (let i = 0; i < 16; i++) concreteIm.setMatrixAt(i, pd.matrix);
+  concreteIm.instanceMatrix.needsUpdate = true;
+  ig.add(concreteIm);
+  prSt.concretePoursIm = concreteIm;
+  prSt.concreteDummy = new THREE.Object3D();
+
+  // Installed Steel Beams Marker InstancedMesh
+  const beamMarkerGeo = prMergeGeos(THREE, [
+    prBakeColor(THREE, prExtrudeBox(THREE, 2.6, 0.18, 0.42, true).translate(0, 0.18, 0), 'STEEL'),
+    prBakeColor(THREE, prExtrudeBox(THREE, 2.4, 0.08, 0.18, false).translate(0, 0.36, 0), 'YELLOW')
+  ]);
+  const beamsIm = new THREE.InstancedMesh(beamMarkerGeo, new THREE.MeshToonMaterial({ vertexColors: true }), 16);
+  beamsIm.name = 'WF_INSTALLED_BEAMS';
+  beamsIm.frustumCulled = false;
+  for (let i = 0; i < 16; i++) beamsIm.setMatrixAt(i, pd.matrix);
+  beamsIm.instanceMatrix.needsUpdate = true;
+  ig.add(beamsIm);
+  prSt.beamsIm = beamsIm;
+  prSt.beamDummy = new THREE.Object3D();
+  root.add(ig);
 }
 
 function prStepProps(dt) {
   const bPos = window.EM.phys?.contacts?.bucketSphere?.center;
-  const proj = getActiveProject();
-  const statics = proj?.getInteriorStatics ? proj.getInteriorStatics(prGetStats()) : SUPERMARKET_STATICS;
   for (const p of prSt.items) {
-    for (const id of PR_MACH_IDS) {
-      const mPos = window.EM.machines[id]?.getRig?.()?.root?.position;
-      if (!mPos) continue;
-      const dx = p.x - mPos.x, dz = p.z - mPos.z, d = Math.hypot(dx, dz), minD = PR_CFG.HULL_R + p.r;
-      if (d < minD) {
-        const nx = d > 0.01 ? dx / d : 1, nz = d > 0.01 ? dz / d : 0, imp = (minD - d) * 4.5 + 2.4 / Math.sqrt(p.m);
-        p.vx += nx * imp; p.vz += nz * imp; p.vy = Math.max(p.vy, 1.6);
-        p.vrx += nz * 4; p.vrz -= nx * 4; prSt.hits++;
-      }
-    }
     if (bPos && Math.hypot(p.x - bPos[0], p.z - bPos[2]) < 0.85 + p.r && Math.abs(p.y - bPos[1]) < 1.2) {
       const bx = p.x - bPos[0], bz = p.z - bPos[2], bd = Math.hypot(bx, bz) || 1;
-      p.vx += (bx / bd) * 3.5; p.vz += (bz / bd) * 3.5; p.vy = Math.max(p.vy, 2.2); prSt.hits++;
+      const vx = (bx / bd) * 3.5, vz = (bz / bd) * 3.5;
+      p.vx += vx; p.vz += vz; p.vy = Math.max(p.vy, 2.2);
+      if (p._dest) { p._dest.vx += vx; p._dest.vz += vz; p._dest.vy = Math.max(p._dest.vy, 2.2); }
+      prSt.hits++;
     }
-    p.vy -= 9.8 * dt; p.x = prClamp(p.x + p.vx * dt, -36.5, 36.5); p.z = prClamp(p.z + p.vz * dt, -34.5, 34.5); p.y += p.vy * dt;
-    for (let pass = 0; pass < 2; pass++) {
-      let pushed = false;
-      for (const [sx, sz, hx, hz] of statics) {
-        const dx = p.x - sx, dz = p.z - sz;
-        const ox = hx + p.r - Math.abs(dx), oz = hz + p.r - Math.abs(dz);
-        if (ox > 0 && oz > 0) {
-          pushed = true;
-          if (ox < oz) {
-            p.x += dx >= 0 ? ox : -ox;
-            p.vx = -p.vx * 0.35;
-          } else {
-            p.z += dz >= 0 ? oz : -oz;
-            p.vz = -p.vz * 0.35;
-          }
-        }
-      }
-      if (!pushed) break;
-      p.x = prClamp(p.x, -36.5, 36.5);
-      p.z = prClamp(p.z, -34.5, 34.5);
-    }
-    const gy = window.EM.world?.sampleHeight?.(p.x, p.z) || 0;
-    if (p.y <= gy) { p.y = gy; if (p.vy < -1.2) p.vy *= -0.35; else p.vy = 0; p.vx *= 0.84; p.vz *= 0.84; p.vrx *= 0.78; p.vrz *= 0.78; }
-    else { p.vx *= 0.99; p.vz *= 0.99; }
-    p.rx = prClamp(p.rx + p.vrx * dt, -1.2, 1.2);
-    p.rz = prClamp(p.rz + p.vrz * dt, -1.2, 1.2);
-    prSyncProp(p);
   }
-  if (prSt.propIms) Object.values(prSt.propIms).flat().forEach((im) => { im.instanceMatrix.needsUpdate = true; });
+  destructiblesApi.stepSmallItems(dt);
 }
 
 function prStepFacilities(dt) {
-  let nearGate = false, nearWash = false;
+  let nearGate = false, nearGateEast = false, nearWash = false;
   for (const id of PR_MACH_IDS) {
     const mp = window.EM.machines[id]?.getRig?.()?.root?.position;
     if (!mp) continue;
-    if (Math.hypot(mp.x - PR_CFG.GATE[0], mp.z - PR_CFG.GATE[1]) < 5.5) nearGate = true;
-    if (Math.hypot(mp.x - PR_CFG.WASH[0], mp.z - PR_CFG.WASH[1]) < 3.8) nearWash = true;
+    if (Math.hypot(mp.x - PR_CFG.GATE[0], mp.z - PR_CFG.GATE[1]) < 7.5) nearGate = true;
+    if (Math.hypot(mp.x - PR_CFG.GATE_EAST[0], mp.z - PR_CFG.GATE_EAST[1]) < 7.5) nearGateEast = true;
+    if (Math.hypot(mp.x - PR_CFG.WASH[0], mp.z - PR_CFG.WASH[1]) < 4.5) nearWash = true;
   }
   prSt.fac.gate = prSt.fac.gateManual !== null ? prSt.fac.gateManual : nearGate;
+  prSt.fac.gateEast = prSt.fac.gateEastManual !== null ? prSt.fac.gateEastManual : nearGateEast;
   prSt.fac.wash = prSt.fac.washManual !== null ? prSt.fac.washManual : nearWash;
   prSt.gateAng += ((prSt.fac.gate ? -1.32 : 0) - prSt.gateAng) * Math.min(1, dt * 6);
-  if (prSt.gateArm) prSt.gateArm.rotation.x = prSt.gateAng;
-  if (prSt.towerBeam) prSt.towerBeam.visible = prSt.fac.tower;
-  const P = window.EM.look.PALETTE;
-  for (const lp of prSt.towerLamps) if (lp.material?.color?.set) lp.material.color.set(prSt.fac.tower ? P.YELLOW_LT : P.STEEL);
+  prSt.gateEastAng += ((prSt.fac.gateEast ? -1.32 : 0) - prSt.gateEastAng) * Math.min(1, dt * 6);
+  const dItems = destructiblesApi.getItems();
+  const findKnocked = (id) => !!dItems.find((it) => it.id === id)?.knocked;
+  if (prSt.gateArm && !findKnocked('gate_arm_west')) prSt.gateArm.rotation.x = prSt.gateAng;
+  if (prSt.gateEastArm && !findKnocked('gate_arm_east')) prSt.gateEastArm.rotation.x = prSt.gateEastAng;
+  const towerKnocked = findKnocked('site_tower');
+  if (!towerKnocked) {
+    if (prSt.towerBeam) prSt.towerBeam.visible = prSt.fac.tower;
+    const P = window.EM.look.PALETTE;
+    for (const lp of prSt.towerLamps) if (lp.material?.color?.set) lp.material.color.set(prSt.fac.tower ? P.UI_TEXT : P.STEEL);
+  }
   for (const ms of prSt.washMist) ms.visible = prSt.fac.wash;
 }
 
@@ -539,6 +839,11 @@ function prSyncMarket(dt) {
     const pulse = 0.5 + 0.5 * Math.sin(prSt.t * 4.2);
     prSt.activeZone.material.opacity = 0.35 + 0.45 * pulse; prSt.activeZone.scale.setScalar(1 + 0.015 * pulse);
   }
+  const pitTarget = ov ? (prSt.phaseOverride >= 1 ? 1.0 : 0.18) : (lvl >= 1 ? 1.0 : Math.max(window.EM.workflow?.getState?.()?.pitDigProgress || 0, 0.18 + lvl * 0.65));
+  if (Math.abs(pitTarget - prSt.lastPitSync) > 0.05 && lvl < 3) {
+    prSt.lastPitSync = pitTarget;
+    window.EM.world?.carvePitProgress?.(pitTarget);
+  }
   if (prSt.pBoardMesh) prSt.pBoardMesh.visible = !done && lvl < 5;
   if (prSt.bldMerged) {
     const mergedOn = done || prSt.phaseOverride === 7;
@@ -574,6 +879,7 @@ function prSyncMarket(dt) {
 function prToggleFacility(kind) {
   if (kind === 'tower') prSt.fac.tower = !prSt.fac.tower;
   else if (kind === 'gate') prSt.fac.gate = prSt.fac.gateManual = !(prSt.fac.gateManual ?? prSt.fac.gate);
+  else if (kind === 'gateEast') prSt.fac.gateEast = prSt.fac.gateEastManual = !(prSt.fac.gateEastManual ?? prSt.fac.gateEast);
   else if (kind === 'wash') prSt.fac.wash = prSt.fac.washManual = !(prSt.fac.washManual ?? prSt.fac.wash);
   prStepFacilities(0.05);
   return Object.assign({}, prSt.fac);
@@ -581,7 +887,9 @@ function prToggleFacility(kind) {
 
 function prNudgeProp(i, vx, vy, vz) {
   const p = prSt.items[i]; if (!p) return null;
-  p.vx += vx; p.vy += vy; p.vz += vz; return { x: p.x, y: p.y, z: p.z };
+  p.vx += vx; p.vy += vy; p.vz += vz;
+  if (p._dest) { p._dest.vx += vx; p._dest.vy += vy; p._dest.vz += vz; }
+  return { x: p.x, y: p.y, z: p.z };
 }
 
 function prGetStats() {
@@ -591,13 +899,59 @@ function prGetStats() {
     count: prSt.items.length, hits: prSt.hits, moving, bldPhase: prSt.bldPhase, bldVisible,
     slumps: prSt.slumps, slumpM3: +prSt.slumpM3.toFixed(3),
     yard: prSt.mounted ? 1 : 0, boards: prSt.mounted ? 3 : 0, poles: prSt.mounted ? 5 : 0, parked: prSt.mounted ? 2 : 0,
-    facilities: { tower: prSt.fac.tower, gate: prSt.fac.gate, wash: prSt.fac.wash }
+    facilities: { tower: prSt.fac.tower, gate: prSt.fac.gate, gateEast: prSt.fac.gateEast, wash: prSt.fac.wash }
   };
+}
+
+function prStepWorkflowVisuals(dt) {
+  const wf = window.EM?.workflow?.getState?.();
+  if (!wf) return;
+  const k = Math.min(1, dt * 4);
+  if (prSt.wfMounds.spoil) {
+    const sy = 0.15 + Math.min(1.4, (wf.pitSpoil || 0) / 14);
+    prSt.wfMounds.spoil.scale.y += (sy - prSt.wfMounds.spoil.scale.y) * k;
+    prSt.wfMounds.spoil.visible = (wf.pitSpoil || 0) > 0.2;
+  }
+  if (prSt.wfMounds.waste) {
+    const wy = 0.15 + Math.min(1.45, (wf.wastePile || 0) / 16);
+    prSt.wfMounds.waste.scale.y += (wy - prSt.wfMounds.waste.scale.y) * k;
+    prSt.wfMounds.waste.visible = (wf.wastePile || 0) > 0.2;
+  }
+  if (prSt.wfMounds.sand) {
+    const sny = 0.15 + Math.min(1.25, (wf.sandPad || 0) / 10);
+    prSt.wfMounds.sand.scale.y += (sny - prSt.wfMounds.sand.scale.y) * k;
+    prSt.wfMounds.sand.visible = (wf.sandPad || 0) > 0.2;
+  }
+  const debScale = 0.35 + Math.min(1.15, (wf.bldDebris || 0) / 8);
+  for (const dm of [prSt.wfMounds.debrisW, prSt.wfMounds.debrisE]) {
+    if (!dm) continue;
+    dm.scale.y += (debScale - dm.scale.y) * k;
+    dm.visible = (wf.bldDebris || 0) > 0.15;
+  }
+  const syncMarkers = (im, dummy, list, yOff = 0) => {
+    if (!im || !dummy || !Array.isArray(list)) return;
+    for (let i = 0; i < 16; i++) {
+      const p = list[i];
+      if (p) {
+        const py = window.EM.world?.sampleHeight?.(p.x, p.z) || 0;
+        dummy.position.set(p.x, py + yOff, p.z);
+        dummy.scale.set(1, 1, 1);
+      } else {
+        dummy.scale.set(0, 0, 0);
+      }
+      dummy.updateMatrix();
+      im.setMatrixAt(i, dummy.matrix);
+    }
+    im.instanceMatrix.needsUpdate = true;
+  };
+  syncMarkers(prSt.pileCollarsIm, prSt.pileDummy, wf.drilledPiles, 0);
+  syncMarkers(prSt.concretePoursIm, prSt.concreteDummy, wf.concretePours, 0.02);
+  syncMarkers(prSt.beamsIm, prSt.beamDummy, wf.installedBeams, 0.04);
 }
 
 function prStep(dt) {
   const d = Math.min(0.05, Math.max(0, dt || 0));
-  prStepProps(d); prStepFacilities(d); prSlumpStep(d); prSyncMarket(d);
+  prStepProps(d); prStepFacilities(d); prSlumpStep(d); prSyncMarket(d); prStepWorkflowVisuals(d);
   const hm = typeof document !== 'undefined' && document.getElementById('hud-mach');
   if (hm) hm.dataset.propsState = JSON.stringify(prGetStats());
 }
@@ -623,8 +977,14 @@ export const propsApi = {
   step: prStep,
   toggleFacility: prToggleFacility,
   prToggleFacility,
+  restoreAllProps: (opts) => destructiblesApi.restoreAll(opts),
   setPhaseOverride: (v) => {
+    const prev = prSt.phaseOverride;
     prSt.phaseOverride = v === null || v === undefined ? null : prClamp(v | 0, 0, 7);
+    if (prSt.phaseOverride !== prev) destructiblesApi.restoreAll({ silent: true });
+    if (prSt.phaseOverride !== null && prSt.phaseOverride < 3) {
+      window.EM.world?.carvePitProgress?.(prSt.phaseOverride >= 1 ? 1.0 : 0.18);
+    }
     prSyncMarket(1);
     return prGetStats().bldPhase;
   },

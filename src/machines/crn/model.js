@@ -12,17 +12,52 @@ import {
 } from '../../geo/builder.js';
 
 const CRN_CFG = {
-  SPAWN: [30.5, 0, 1.5],
-  YAW0: 2.1,
+  SPAWN: [26.8, 0, -2.2],
+  YAW0: 0,
   BEAM_T: 12.0,
+  MAX_V: 3.2,
+  WHEEL_R: 0.50,
+  PADS: {
+    west_rebar: { x: -20.5, z: -11.0, yaw: 0, pickSlew: 1.45, placeSlew: -1.45, tele: 3.5, label: '西侧钢筋区→主体钢柱' },
+    se_hall: { x: 26.8, z: -2.2, yaw: 0, pickSlew: -1.4, placeSlew: 0.72, tele: 3.6, label: '东南工位→主体屋架' },
+    south_canopy: { x: 16.8, z: 3.2, yaw: 0, pickSlew: -1.35, placeSlew: 0.75, tele: 3.4, label: '入口雨棚与幕墙吊装' },
+    east_dock: { x: 32.9, z: -12.8, yaw: 0, pickSlew: -1.5, placeSlew: 1.45, tele: 3.0, label: '东侧月台与屋面设备吊装' }
+  },
+  PHASE_PADS: [
+    ['se_hall', 'west_rebar'],
+    ['se_hall', 'west_rebar'],
+    ['se_hall', 'west_rebar'],
+    ['se_hall', 'west_rebar'],
+    ['se_hall', 'east_dock', 'south_canopy', 'west_rebar'],
+    ['south_canopy', 'se_hall', 'east_dock', 'west_rebar'],
+    ['south_canopy', 'se_hall']
+  ],
   STAGE_ZH: {
+    GARAGE_STANDBY: '车库待机',
     DEPLOY_OUTRIGGERS: '伸展支腿',
     SLEW_PICK: '回转取梁',
     HOIST_SWING: '起吊就位',
     PLACE_BEAM: '落钩安装',
-    RETURN: '空钩复位'
+    RETURN: '空钩复位',
+    RETRACT_MOVE: '收腿转场',
+    TRAVEL_PAD: '移位换跨'
   }
 };
+
+function crnBakeColor(THREE, geo, hex) {
+  const ng = geo.index ? geo.toNonIndexed() : geo;
+  if (ng !== geo) geo.dispose();
+  const n = ng.attributes.position.count;
+  const c = new Float32Array(n * 3);
+  const tmp = new THREE.Color(hex);
+  for (let i = 0; i < n; i++) {
+    c[i * 3] = tmp.r;
+    c[i * 3 + 1] = tmp.g;
+    c[i * 3 + 2] = tmp.b;
+  }
+  ng.setAttribute('color', new THREE.BufferAttribute(c, 3));
+  return ng;
+}
 
 function makeCrnDecalMat(THREE, P) {
   if (typeof document === 'undefined') {
@@ -221,7 +256,7 @@ function buildCrnCarrier(THREE, root, mats, P) {
   rimIm.computeBoundingSphere();
   root.add(tireIm, rimIm);
 
-  return { outBeams, outJacks, outD: d, outSlots };
+  return { outBeams, outJacks, outD: d, outSlots, tireIm, rimIm };
 }
 
 function buildCrnUpper(THREE, root, mats, dMat, P) {
@@ -383,7 +418,16 @@ function buildCrnUpper(THREE, root, mats, dMat, P) {
     mats.rust,
     [0, -3.4, 0]
   );
-  hook.add(makeMesh(THREE, 'CRN_LOAD', extrudeBevel(THREE, [[-1.9, -0.2], [1.9, -0.2], [1.9, 0.2], [-1.9, 0.2]], 0.34, 0.02, 'x'), mats.steel, [0, -0.82, 0]));
+  const loadGeo = mergeGeos(THREE, [
+    crnBakeColor(THREE, extrudeBevel(THREE, [[-2.05, -0.05], [2.05, -0.05], [2.05, 0.05], [-2.05, 0.05]], 0.36, 0.015, 'x').translate(0, -1.04, 0), P.STEEL),
+    crnBakeColor(THREE, extrudeBevel(THREE, [[-2.05, 0.24], [2.05, 0.24], [2.05, 0.34], [-2.05, 0.34]], 0.36, 0.015, 'x').translate(0, -1.04, 0), P.STEEL),
+    crnBakeColor(THREE, extrudeBevel(THREE, [[-2.02, 0.04], [2.02, 0.04], [2.02, 0.26], [-2.02, 0.26]], 0.14, 0.01, 'x').translate(0, -1.04, 0), P.RUST),
+    crnBakeColor(THREE, cylGeo(THREE, [0, -0.62, 0], [0, -0.72, -1.35], 0.024, 6), P.IRON),
+    crnBakeColor(THREE, cylGeo(THREE, [0, -0.62, 0], [0, -0.72, 1.35], 0.024, 6), P.IRON),
+    crnBakeColor(THREE, cylGeo(THREE, [-0.14, -0.72, -1.35], [0.14, -0.72, -1.35], 0.04, 6), P.YELLOW_LT),
+    crnBakeColor(THREE, cylGeo(THREE, [-0.14, -0.72, 1.35], [0.14, -0.72, 1.35], 0.04, 6), P.YELLOW_LT)
+  ]);
+  hook.add(makeMesh(THREE, 'CRN_LOAD', loadGeo, new THREE.MeshToonMaterial({ vertexColors: true, gradientMap: mats.body.gradientMap })));
   bp.add(hook);
   stickP.add(bp);
   boomP.add(stickP);
@@ -424,8 +468,14 @@ export function buildCrnModule() {
     luff: 0.72,
     tele: 2.6,
     hoist: 3.4,
-    loadT: 12.0,
+    loadT: 0,
     beamsPlaced: 0,
+    padIdx: 0,
+    beamsAtPad: 0,
+    wheelRot: 0,
+    aiPath: null,
+    aiWpIdx: 0,
+    yawVel: 0,
     swingX: 0,
     swingZ: 0,
     vx: 0,
@@ -459,7 +509,13 @@ export function buildCrnModule() {
   }
 
   function isImmobileDuringWork() {
-    return crnSt.outriggers > 0.05;
+    return crnSt.outriggers > 0.05 || crnSt.loadT > 0.5;
+  }
+
+  function activePad() {
+    const pi = Math.min(CRN_CFG.PHASE_PADS.length - 1, Math.max(0, window.EM?.ai?.getPhase?.()?.idx || 0));
+    const keys = CRN_CFG.PHASE_PADS[pi] || CRN_CFG.PHASE_PADS[0];
+    return CRN_CFG.PADS[keys[crnSt.padIdx % keys.length]] || CRN_CFG.PADS.se_hall;
   }
 
   function normAngle(a) {
@@ -478,11 +534,6 @@ export function buildCrnModule() {
     const sy = Math.sin(yaw);
     const pts = [[-1.14, -2.6], [1.14, -2.6], [-1.14, 2.55], [1.14, 2.55]];
     const hy = pts.map(([lx, lz]) => w.sampleHeight(r.position.x + lx * cy + lz * sy, r.position.z - lx * sy + lz * cy));
-    const pitch = Math.max(-0.4, Math.min(0.4, Math.atan2((hy[0] + hy[1] - hy[2] - hy[3]) * 0.5, 5.15)));
-    const roll = Math.max(-0.32, Math.min(0.32, Math.atan2((hy[1] + hy[3] - hy[0] - hy[2]) * 0.5, 2.28)));
-    r.rotation.order = 'YXZ';
-    r.rotation.x += (pitch - r.rotation.x) * 0.35;
-    r.rotation.z += (roll - r.rotation.z) * 0.35;
     const sP = Math.sin(r.rotation.x);
     const cP = Math.cos(r.rotation.x);
     const sR = Math.sin(r.rotation.z);
@@ -495,6 +546,34 @@ export function buildCrnModule() {
     r.position.y = supportY;
   }
 
+  function stepCrnDriveSmooth(dt, r, wx, wz, distGoal, arrLimit, maxV = CRN_CFG.MAX_V) {
+    const dx = wx - r.position.x;
+    const dz = wz - r.position.z;
+    const dist = Math.hypot(dx, dz);
+    const err = normAngle(Math.atan2(-dx, -dz) - r.rotation.y);
+    const safe = window.EM?.ai?.steerSafe?.('crn', wx, wz, Math.abs(err) < 0.85 ? 0.8 : 0.2, Math.max(-1, Math.min(1, err * 1.4)));
+    const avoidActive = !!(safe && (safe.yielding || safe.blocked));
+    let rawTurn = avoidActive ? (safe.str || 0) * 0.9 : err;
+    if (Math.abs(rawTurn) < 0.05) rawTurn = 0;
+    const tgtYawVel = Math.max(-1.15, Math.min(1.15, rawTurn * 1.6));
+    crnSt.yawVel += (tgtYawVel - crnSt.yawVel) * Math.min(1, 6.5 * dt);
+    r.rotation.y += crnSt.yawVel * dt;
+
+    if (safe && safe.yielding && safe.thr <= 0.02) {
+      crnSt.v += (0 - crnSt.v) * Math.min(1, 8.0 * dt);
+    } else if ((!avoidActive && Math.abs(err) < 0.85) || (avoidActive && safe.thr > 0.08)) {
+      const spdScale = safe ? Math.max(0.25, Math.min(1, safe.thr / 0.8)) : 1;
+      const tgtV = Math.min(maxV, Math.max(0.5, (distGoal ?? dist) * 1.15)) * spdScale;
+      crnSt.v += (tgtV - crnSt.v) * Math.min(1, 5.5 * dt);
+      r.position.x -= Math.sin(r.rotation.y) * crnSt.v * dt;
+      r.position.z -= Math.cos(r.rotation.y) * crnSt.v * dt;
+      crnSt.wheelRot -= (crnSt.v * dt) / CRN_CFG.WHEEL_R;
+    } else {
+      crnSt.v += (0 - crnSt.v) * Math.min(1, 8.0 * dt);
+    }
+    return distGoal <= arrLimit;
+  }
+
   function stepCrnAI(dt) {
     crnSt.stageT += dt;
     const r = crnSt.rig.root;
@@ -504,11 +583,13 @@ export function buildCrnModule() {
         if (intent.mode !== 'zone') {
           crnSt.slew += -crnSt.slew * 2.5 * dt;
           crnSt.hoist += (2.4 - crnSt.hoist) * 2.5 * dt;
-          crnSt.outriggers = Math.max(0, crnSt.outriggers - 1.1 * dt);
+          crnSt.loadT = 0;
+          crnSt.outriggers = Math.max(0, crnSt.outriggers - 1.2 * dt);
           crnSt.v = 0;
+          crnSt.yawVel = 0;
           if (crnSt.outriggers <= 0.05) {
             crnSt.outriggers = 0;
-            crnSt.stage = 'DEPLOY_OUTRIGGERS';
+            crnSt.stage = 'RETRACT_MOVE';
             crnSt.stageT = 0;
           }
           return;
@@ -520,31 +601,41 @@ export function buildCrnModule() {
         const arrR = intent.arrivalR || 1.3;
         if (dist <= arrR) {
           crnSt.v = 0;
+          crnSt.yawVel = 0;
+          if (intent.mode === 'parade' || intent.mode === 'garage') {
+            crnSt.slew += -crnSt.slew * 2.5 * dt;
+            crnSt.tele += (0.8 - crnSt.tele) * 2.0 * dt;
+            crnSt.hoist += (2.2 - crnSt.hoist) * 2.2 * dt;
+            crnSt.loadT = 0;
+            if (Number.isFinite(intent.yaw)) {
+              const dy = normAngle(intent.yaw - r.rotation.y);
+              r.rotation.y += Math.sign(dy) * Math.min(Math.abs(dy), 1.6 * dt);
+            }
+            if (intent.mode === 'garage') crnSt.stage = 'GARAGE_STANDBY';
+          }
           window.EM?.ai?.notifyArrived?.('crn');
           return;
         }
-        const err = normAngle(Math.atan2(-dx, -dz) - r.rotation.y);
-        const dYaw = Math.sign(err) * Math.min(Math.abs(err), 1.0 * dt);
-        r.rotation.y += dYaw;
-        if (Math.abs(err) < 0.7) {
-          crnSt.v = Math.min(2.6, Math.max(0.5, dist * 1.4));
-          r.position.x -= Math.sin(r.rotation.y) * crnSt.v * dt;
-          r.position.z -= Math.cos(r.rotation.y) * crnSt.v * dt;
-        } else {
-          crnSt.v = 0;
-        }
+        stepCrnDriveSmooth(dt, r, intent.tx, intent.tz, dist, arrR, 2.6);
         return;
       }
     }
-    crnSt.v = 0;
+    if (crnSt.stage === 'GARAGE_STANDBY') {
+      crnSt.stage = 'TRAVEL_PAD';
+      crnSt.stageT = 0;
+    }
+    const pad = activePad();
     if (crnSt.stage === 'DEPLOY_OUTRIGGERS') {
+      crnSt.v = 0;
       crnSt.outriggers = Math.min(1, crnSt.outriggers + 0.9 * dt);
+      crnSt.tele += ((pad.tele || 2.8) - crnSt.tele) * 2.0 * dt;
       if (crnSt.outriggers >= 1) {
         crnSt.stage = 'SLEW_PICK';
         crnSt.stageT = 0;
       }
     } else if (crnSt.stage === 'SLEW_PICK') {
-      crnSt.slew += (-0.55 - crnSt.slew) * 1.8 * dt;
+      crnSt.v = 0;
+      crnSt.slew += (pad.pickSlew - crnSt.slew) * 1.8 * dt;
       crnSt.luff += (0.72 - crnSt.luff) * 2 * dt;
       crnSt.loadT = CRN_CFG.BEAM_T;
       if (crnSt.stageT >= 1.6) {
@@ -552,16 +643,20 @@ export function buildCrnModule() {
         crnSt.stageT = 0;
       }
     } else if (crnSt.stage === 'HOIST_SWING') {
+      crnSt.v = 0;
       crnSt.hoist += (2.4 - crnSt.hoist) * 1.8 * dt;
-      crnSt.slew += (0.65 - crnSt.slew) * 1.4 * dt;
+      crnSt.slew += (pad.placeSlew - crnSt.slew) * 1.4 * dt;
       if (crnSt.stageT >= 2.2) {
         crnSt.stage = 'PLACE_BEAM';
         crnSt.stageT = 0;
       }
     } else if (crnSt.stage === 'PLACE_BEAM') {
+      crnSt.v = 0;
       crnSt.hoist += (4.4 - crnSt.hoist) * 1.8 * dt;
       if (crnSt.stageT >= 1.6) {
         crnSt.beamsPlaced++;
+        crnSt.beamsAtPad++;
+        window.EM?.workflow?.recordBeamInstalled?.(pad.label, r.position.x, r.position.z);
         if (crnSt.ctrlMode === 'PLAYER') {
           window.EM.audio?.playSfx?.('clank');
           window.EM.core.emit('player:process', { kind: 'crn-beam', machine: 'crn', work: 20 });
@@ -570,12 +665,63 @@ export function buildCrnModule() {
         crnSt.stage = 'RETURN';
         crnSt.stageT = 0;
       }
-    } else {
+    } else if (crnSt.stage === 'RETURN') {
+      crnSt.v = 0;
       crnSt.hoist += (2.6 - crnSt.hoist) * 2 * dt;
       crnSt.slew += -crnSt.slew * 1.6 * dt;
       if (crnSt.stageT >= 1.8) {
-        crnSt.stage = 'SLEW_PICK';
+        if (crnSt.beamsAtPad >= 2) {
+          crnSt.beamsAtPad = 0;
+          crnSt.padIdx++;
+          const nextPad = activePad();
+          if (Math.hypot(nextPad.x - r.position.x, nextPad.z - r.position.z) < 2.5) {
+            crnSt.padIdx++;
+          }
+          crnSt.stage = 'RETRACT_MOVE';
+        } else {
+          crnSt.stage = 'SLEW_PICK';
+        }
         crnSt.stageT = 0;
+      }
+    } else if (crnSt.stage === 'RETRACT_MOVE') {
+      crnSt.v = 0;
+      crnSt.slew += -crnSt.slew * 2.5 * dt;
+      crnSt.tele += (0.8 - crnSt.tele) * 2.0 * dt;
+      crnSt.hoist += (2.2 - crnSt.hoist) * 2.2 * dt;
+      crnSt.outriggers = Math.max(0, crnSt.outriggers - 1.1 * dt);
+      if (crnSt.outriggers <= 0.02) {
+        crnSt.outriggers = 0;
+        crnSt.aiPath = null;
+        crnSt.stage = 'TRAVEL_PAD';
+        crnSt.stageT = 0;
+      }
+    } else {
+      crnSt.slew += -crnSt.slew * 2.5 * dt;
+      crnSt.tele += (0.8 - crnSt.tele) * 2.0 * dt;
+      const distGoal = Math.hypot(pad.x - r.position.x, pad.z - r.position.z);
+      let wx = pad.x;
+      let wz = pad.z;
+      if (distGoal > 6.5 && window.EM?.ai?.findPath) {
+        if (!crnSt.aiPath || Math.hypot(crnSt.aiPath[crnSt.aiPath.length - 1].x - pad.x, crnSt.aiPath[crnSt.aiPath.length - 1].z - pad.z) > 2.0) {
+          crnSt.aiPath = window.EM.ai.findPath(r.position.x, r.position.z, pad.x, pad.z);
+          crnSt.aiWpIdx = crnSt.aiPath.length > 1 ? 1 : 0;
+        }
+        const wp = crnSt.aiPath[Math.min(crnSt.aiWpIdx, crnSt.aiPath.length - 1)];
+        if (wp && Math.hypot(wp.x - r.position.x, wp.z - r.position.z) <= 2.0 && crnSt.aiWpIdx < crnSt.aiPath.length - 1) {
+          crnSt.aiWpIdx++;
+        }
+        const cur = crnSt.aiPath[Math.min(crnSt.aiWpIdx, crnSt.aiPath.length - 1)];
+        if (cur) { wx = cur.x; wz = cur.z; }
+      }
+      if (distGoal <= 1.5 || crnSt.stageT > 18) {
+        crnSt.v = 0;
+        crnSt.yawVel = 0;
+        crnSt.aiPath = null;
+        r.rotation.y += normAngle(pad.yaw - r.rotation.y) * Math.min(1, 3 * dt);
+        crnSt.stage = 'DEPLOY_OUTRIGGERS';
+        crnSt.stageT = 0;
+      } else {
+        stepCrnDriveSmooth(dt, r, wx, wz, distGoal, 1.5, CRN_CFG.MAX_V);
       }
     }
   }
@@ -585,6 +731,22 @@ export function buildCrnModule() {
       keys.KeyX = false;
       crnSt.outriggers = crnSt.outriggers > 0.5 ? 0 : 1;
     }
+    if (crnSt.outriggers < 0.1) {
+      const r = crnSt.rig.root;
+      const drv = (keys.KeyW ? 1 : 0) - (keys.KeyS ? 1 : 0);
+      const turn = (keys.KeyA ? 1 : 0) - (keys.KeyD ? 1 : 0);
+      crnSt.v = drv * CRN_CFG.MAX_V;
+      if (Math.abs(crnSt.v) > 0.01) {
+        r.rotation.y += turn * 0.85 * Math.sign(crnSt.v) * dt;
+        r.position.x -= Math.sin(r.rotation.y) * crnSt.v * dt;
+        r.position.z -= Math.cos(r.rotation.y) * crnSt.v * dt;
+        crnSt.wheelRot -= (crnSt.v * dt) / CRN_CFG.WHEEL_R;
+      } else if (turn !== 0) {
+        r.rotation.y += turn * 0.65 * dt;
+      }
+      return;
+    }
+    crnSt.v = 0;
     if (crnSt.outriggers < 0.95) return;
     const ch = crnChart(crnSt.luff, crnSt.tele, crnSt.loadT);
     crnSt.slew += ((keys.KeyA ? 1 : 0) - (keys.KeyD ? 1 : 0)) * 0.7 * dt;
@@ -602,12 +764,14 @@ export function buildCrnModule() {
       } else if (crnSt.hoist >= 4.0) {
         crnSt.beamsPlaced++;
         crnSt.loadT = 0;
+        window.EM?.workflow?.recordBeamInstalled?.('玩家吊装', crnSt.rig.root.position.x, crnSt.rig.root.position.z);
         window.EM.audio?.playSfx?.('clank');
         window.EM.core.emit('player:process', { kind: 'crn-beam', machine: 'crn', work: 20 });
       }
     } else if (crnSt.loadT > 0.5 && crnSt.hoist >= 5.2) {
       crnSt.beamsPlaced++;
       crnSt.loadT = 0;
+      window.EM?.workflow?.recordBeamInstalled?.('玩家吊装', crnSt.rig.root.position.x, crnSt.rig.root.position.z);
       window.EM.audio?.playSfx?.('clank');
       window.EM.core.emit('player:process', { kind: 'crn-beam', machine: 'crn', work: 20 });
     }
@@ -649,8 +813,23 @@ export function buildCrnModule() {
       rig.outBeams.instanceMatrix.needsUpdate = true;
       rig.outJacks.instanceMatrix.needsUpdate = true;
     }
-    window.EM?.phys?.setHullHalfSize?.('crn', +(1.45 + tBeam * 1.15).toFixed(2), 3.9);
+    window.EM?.phys?.setHullHalfSize?.('crn', +(1.45 + tBeam * 1.05).toFixed(2), 3.9);
 
+    if (rig.tireIm && rig.rimIm && Math.abs(crnSt.v) > 0.01) {
+      let wi = 0;
+      for (const z of [-2.6, -1.1, 1.2, 2.55]) {
+        for (const x of [-1.14, 1.14]) {
+          rig.outD.position.set(x, 0.5, z);
+          rig.outD.rotation.set(crnSt.wheelRot, 0, 0);
+          rig.outD.scale.set(1, 1, 1);
+          rig.outD.updateMatrix();
+          rig.tireIm.setMatrixAt(wi, rig.outD.matrix);
+          rig.rimIm.setMatrixAt(wi, rig.outD.matrix);
+          wi++;
+        }
+      }
+      rig.tireIm.instanceMatrix.needsUpdate = rig.rimIm.instanceMatrix.needsUpdate = true;
+    }
     rig.turret.rotation.y = crnSt.slew;
     rig.boomPivot.rotation.x = crnSt.luff;
     rig.stickPivot.position.z = -3.4 - crnSt.tele;
@@ -697,6 +876,7 @@ export function buildCrnModule() {
       crnSt.ctrlMode = m || (crnSt.ctrlMode === 'AI' ? 'PLAYER' : 'AI');
     },
     isImmobileDuringWork,
+    isOnShuttle: () => crnSt.stage === 'TRAVEL_PAD' || crnSt.stage === 'RETRACT_MOVE',
     onWallHit(nx, nz) {
       const r = crnSt.rig?.root;
       if (!r) return;

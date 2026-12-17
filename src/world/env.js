@@ -1,10 +1,11 @@
-import { PALETTE } from '../geo/palette.js';
+import { PALETTE, createSharedGradientMap } from '../geo/palette.js';
 import { extrudeBevel, taperAlong } from '../geo/builder.js';
 import { ctBoxGeo, ctBakeCol, ctMergeGeos } from '../city/index.js';
 
 const EN_CFG = { SKY_R: 468, WATER_X: 172, ROAD_Z: -132 };
-const enSt = { mounted: false, hooked: false, TH: null, group: null, dummy: null, t: 0, clouds: null, birds: null, birdData: [], peds: null, pedData: [], carIm: null, carData: [], boats: null, boatData: [], waves: null, waveData: [], turbBlades: null, turbData: [], farN: 0 };
-const enToon = (T, color, ext) => new T.MeshToonMaterial(Object.assign({ color }, ext));
+const enSt = { mounted: false, hooked: false, TH: null, group: null, dummy: null, grad: null, t: 0, clouds: null, birds: null, birdData: [], peds: null, pedData: [], carIm: null, carData: [], boats: null, boatData: [], waves: null, waveData: [], turbBlades: null, turbData: [], parkedIm: null, parkedBays: [], farN: 0 };
+const enToon = (T, color, ext) => new T.MeshToonMaterial(Object.assign({ color }, enSt.grad ? { gradientMap: enSt.grad } : null, ext));
+const enToonVtx = (T) => new T.MeshToonMaterial(Object.assign({ vertexColors: true }, enSt.grad ? { gradientMap: enSt.grad } : null));
 function enAdd(T, G, geo, mat, x, y, z, rx = 0, name = '') {
   const m = new T.Mesh(geo, mat); if (rx) m.rotation.x = rx; m.position.set(x, y, z); if (name) m.name = name; G.add(m); return m;
 }
@@ -42,7 +43,7 @@ function enClouds(T, G, P) {
   });
 }
 function enHills(T, G, P) {
-  enInst(T, G, new T.ConeGeometry(1, 1, 7), new T.MeshToonMaterial({ flatShading: true }), 48, 'ENV_HILLS', (i, d, c, im) => {
+  enInst(T, G, new T.ConeGeometry(1, 1, 7), enToon(T, P.CLOUD), 48, 'ENV_HILLS', (i, d, c, im) => {
     const far = i >= 26, k = far ? i - 26 : i, n = far ? 22 : 26, r0 = far ? 350 : 270, r1 = far ? 452 : 330, h0 = far ? 58 : 26, h1 = far ? 124 : 62;
     const a = (k / n) * Math.PI * 2 + (Math.random() - 0.5) * 0.18, r = r0 + Math.random() * (r1 - r0), h = h0 + Math.random() * (h1 - h0);
     d.position.set(Math.cos(a) * r, h * 0.5 - 3, Math.sin(a) * r);
@@ -60,21 +61,23 @@ function enRiver(T, G, P) {
   ];
   for (let i = 0; i < 4; i++) stat.push(ctBakeCol(T, new T.CylinderGeometry(1.5, 1.9, 9, 7).translate(160 + i * 36, 1.4, -34), P.CONCRETE));
   for (const dz of [-6.7, 6.7]) stat.push(ctBakeCol(T, ctBoxGeo(T, 180, 1.1, 0.4).translate(212, 6.2, -34 + dz), P.STEEL));
-  enAdd(T, G, ctMergeGeos(T, stat), new T.MeshToonMaterial({ vertexColors: true }), 0, 0, 0, 0, 'ENV_RIVER_STATIC');
+  enAdd(T, G, ctMergeGeos(T, stat), enToonVtx(T), 0, 0, 0, 0, 'ENV_RIVER_STATIC');
   enSt.waves = enInst(T, G, new T.PlaneGeometry(1, 1).rotateX(-Math.PI / 2), new T.MeshBasicMaterial({ color: P.WATER_LT, transparent: true, opacity: 0.55 }), 18, 'ENV_RIVER_WAVES', (i, d, _, im) => {
     const w = { x: 222 + ((i * 37) % 136), z: -270 + i * 31, len: 10 + (i % 4) * 4, wid: 1.4 + (i % 3) * 0.5, spd: 2.2 + (i % 3) * 0.9 };
     enSt.waveData.push(w); d.position.set(w.x, -2.54, w.z); d.scale.set(w.wid, 1, w.len); d.updateMatrix(); im.setMatrixAt(i, d.matrix);
   });
   for (let i = 0; i < 3; i++) enSt.boatData.push({ x: 232 + i * 22, z: -120 + i * 120, dir: i % 2 ? 1 : -1 });
   const boatGeo = ctMergeGeos(T, [
-    ctBakeCol(T, ctBoxGeo(T, 7, 1.4, 2.6), P.RUST_DK),
-    ctBakeCol(T, ctBoxGeo(T, 2.4, 1.8, 2.2).translate(-1.2, 1.4, 0), P.UI_TEXT)
+    ctBakeCol(T, ctBoxGeo(T, 7, 1.1, 2.6).translate(0, -0.15, 0), P.ROYAL_BLUE),
+    ctBakeCol(T, ctBoxGeo(T, 7.1, 0.35, 2.7).translate(0, 0.55, 0), P.CORAL),
+    ctBakeCol(T, ctBoxGeo(T, 2.4, 1.7, 2.2).translate(-1.2, 1.45, 0), P.CREAM),
+    ctBakeCol(T, ctBoxGeo(T, 2.6, 0.25, 2.4).translate(-1.2, 2.38, 0), P.TEAL)
   ]);
-  enSt.boats = enInst(T, G, boatGeo, new T.MeshToonMaterial({ vertexColors: true }), 3, 'ENV_BOATS', () => {});
+  enSt.boats = enInst(T, G, boatGeo, enToonVtx(T), 3, 'ENV_BOATS', () => {});
 }
 function enFarCity(T, G, P) {
-  const cols = [P.CONCRETE, P.STEEL, P.GLASS, P.SKY_LOW, P.ROCK_DK]; let k = 0;
-  const im = enInst(T, G, ctBoxGeo(T, 1, 1, 1), enToon(T, P.UI_TEXT), 64, 'ENV_FAR_CITY', (i, d, c, m) => {
+  const cols = [P.CREAM, P.TERRACOTTA, P.SKY_BLUE, P.MINT, P.CORAL, P.STEEL]; let k = 0;
+  const im = enInst(T, G, ctBoxGeo(T, 1, 1, 1), enToon(T, P.CLOUD), 64, 'ENV_FAR_CITY', (i, d, c, m) => {
     const a = (i / 64) * Math.PI * 2 + Math.random() * 0.05; if (Math.cos(a) > 0.45) return;
     const r = 132 + Math.random() * 108;
     d.position.set(Math.cos(a) * r, 0, Math.sin(a) * r); d.scale.set(9 + Math.random() * 13, 16 + Math.random() * 58, 9 + Math.random() * 11);
@@ -82,25 +85,26 @@ function enFarCity(T, G, P) {
   });
   im.count = enSt.farN = k;
   const twGeos = [];
+  const twCols = [P.CREAM, P.SKY_BLUE, P.TERRACOTTA];
   for (let i = 0; i < 3; i++) {
     const x = -152 - i * 24, z = -44 + i * 92, hh = 48 + i * 12;
     twGeos.push(
-      ctBakeCol(T, ctBoxGeo(T, 16, hh, 16).translate(x, 0, z), i ? P.GLASS : P.STEEL),
+      ctBakeCol(T, ctBoxGeo(T, 16, hh, 16).translate(x, 0, z), twCols[i % twCols.length]),
       ctBakeCol(T, new T.CylinderGeometry(0.4, 0.6, 14, 5).translate(x, hh, z), P.IRON)
     );
   }
-  enAdd(T, G, ctMergeGeos(T, twGeos), new T.MeshToonMaterial({ vertexColors: true }), 0, 0, 0, 0, 'ENV_FAR_TOWERS');
+  enAdd(T, G, ctMergeGeos(T, twGeos), enToonVtx(T), 0, 0, 0, 0, 'ENV_FAR_TOWERS');
 }
 function enRoad(T, G, P) {
-  const z = EN_CFG.ROAD_Z, cols = [P.YELLOW, P.STEEL, P.UI_TEXT, P.RUST, P.GLASS];
+  const z = EN_CFG.ROAD_Z, cols = [P.RED, P.CORAL, P.TEAL, P.YELLOW, P.ROYAL_BLUE, P.CREAM, P.ORANGE, P.PURPLE];
   const rdGeos = [
     ctBakeCol(T, ctBoxGeo(T, 780, 1.2, 17).translate(0, 10, z), P.CONCRETE),
     ctBakeCol(T, ctBoxGeo(T, 780, 1.4, 0.5).translate(0, 11.2, z - 8.1), P.STEEL),
     ctBakeCol(T, ctBoxGeo(T, 780, 1.4, 0.5).translate(0, 11.2, z + 8.1), P.STEEL)
   ];
   for (let i = 0; i < 15; i++) rdGeos.push(ctBakeCol(T, new T.CylinderGeometry(1.6, 2.2, 11, 6).translate(-364 + i * 52, 4.5, z), P.CONCRETE));
-  enAdd(T, G, ctMergeGeos(T, rdGeos), new T.MeshToonMaterial({ vertexColors: true }), 0, 0, 0, 0, 'ENV_EXPRESSWAY');
-  enSt.carIm = enInst(T, G, ctBoxGeo(T, 1, 1, 1), enToon(T, P.UI_TEXT), 14, 'ENV_TRAFFIC', (i, d, c, im) => {
+  enAdd(T, G, ctMergeGeos(T, rdGeos), enToonVtx(T), 0, 0, 0, 0, 'ENV_EXPRESSWAY');
+  enSt.carIm = enInst(T, G, ctBoxGeo(T, 1, 1, 1), enToon(T, P.CLOUD), 14, 'ENV_TRAFFIC', (i, d, c, im) => {
     const dir = i % 2 ? 1 : -1; enSt.carData.push({ x: -360 + i * 52, dir, spd: 15 + (i % 3) * 3 });
     im.setColorAt(i, c.set(cols[i % cols.length])); d.position.set(-360 + i * 52, 11.2, z + (dir > 0 ? -3.6 : 3.6));
     d.rotation.set(0, dir > 0 ? 0 : Math.PI, 0); d.scale.set(4.4, 1.5, 2); d.updateMatrix(); im.setMatrixAt(i, d.matrix);
@@ -126,11 +130,12 @@ function enPedPose(u) {
   return { x: -R, z: -R + t * 2 * R, ry: Math.PI };
 }
 function enLife(T, G, P) {
-  enSt.birds = enInst(T, G, new T.ConeGeometry(0.42, 1.7, 3), enToon(T, P.IRON, { flatShading: true }), 14, 'ENV_BIRDS', (i) => {
+  enSt.birds = enInst(T, G, new T.ConeGeometry(0.42, 1.7, 3), enToon(T, P.IRON), 14, 'ENV_BIRDS', (i) => {
     enSt.birdData.push({ a: Math.random() * 6.28, r: 46 + Math.random() * 52, y: 26 + Math.random() * 16, s: (i % 2 ? 1 : -1) * (0.12 + Math.random() * 0.1) });
   });
-  const pCols = [P.YELLOW, P.RUST, P.STEEL, P.GREEN, P.UI_TEXT, P.YELLOW_DK], cCols = [P.STEEL, P.YELLOW, P.UI_TEXT, P.GLASS, P.RUST];
-  enSt.peds = enInst(T, G, new T.CapsuleGeometry(0.22, 0.82, 3, 5), enToon(T, P.UI_TEXT), 18, 'ENV_PEDS', (i, _, c, im) => {
+  const pCols = [P.CORAL, P.TEAL, P.YELLOW, P.ROYAL_BLUE, P.PINK, P.ORANGE, P.MINT, P.PURPLE, P.RED, P.CREAM];
+  const cCols = [P.RED, P.TEAL, P.CORAL, P.ROYAL_BLUE, P.CREAM, P.YELLOW, P.PURPLE, P.MINT];
+  enSt.peds = enInst(T, G, new T.CapsuleGeometry(0.22, 0.82, 3, 5), enToon(T, P.CLOUD), 18, 'ENV_PEDS', (i, _, c, im) => {
     enSt.pedData.push({ u: (i / 18) * 4, s: (0.045 + (i % 3) * 0.012) * (i % 2 ? 1 : -1) });
     im.setColorAt(i, c.set(pCols[i % pCols.length]));
   });
@@ -144,7 +149,8 @@ function enLife(T, G, P) {
     [-54.5, -24, 0], [-54.5, 2, 0],
     [2, 54.5, Math.PI * 0.5], [-24, 54.5, Math.PI * 0.5]
   ];
-  enInst(T, G, parkedGeo, enToon(T, P.UI_TEXT), bays.length, 'ENV_PARKED', (i, d, c, im) => {
+  enSt.parkedBays = bays;
+  enSt.parkedIm = enInst(T, G, parkedGeo, enToon(T, P.CLOUD), bays.length, 'ENV_PARKED', (i, d, c, im) => {
     const [bx, bz, ry] = bays[i];
     d.position.set(bx, 0.02, bz); d.rotation.set(0, ry, 0); d.scale.set(1, 1, 1); d.updateMatrix();
     im.setMatrixAt(i, d.matrix); im.setColorAt(i, c.set(cCols[i % cCols.length]));
@@ -189,7 +195,8 @@ function enGetStats() {
 function enMount(T, scene) {
   if (enSt.mounted || !scene || !T || (typeof location !== 'undefined' && new URLSearchParams(location.search).get('bucket') === '1')) return enSt.group;
   enSt.mounted = true; enSt.TH = T; enSt.dummy = new T.Object3D(); enSt.group = new T.Group(); enSt.group.name = 'WORLD_ENV';
-  const P = window.EM.look.PALETTE, G = enSt.group;
+  enSt.grad = typeof createSharedGradientMap === 'function' ? createSharedGradientMap(T) : null;
+  const P = window.EM?.look?.PALETTE || PALETTE, G = enSt.group;
   [enSky, enClouds, enHills, enRiver, enFarCity, enRoad, enWindmills, enLife].forEach((fn) => fn(T, G, P));
   scene.add(G); enStep(0.016);
   G.traverse((o) => { if (o.isInstancedMesh && /^ENV_(BANKS|BRIDGE|ROAD_PILLARS|ROAD_RAILS|FAR_|TURBINE_TOWERS)/.test(o.name)) o.computeBoundingSphere(); });
@@ -221,5 +228,6 @@ export const envApi = {
   init: enMount,
   step: enStep,
   getStats: enGetStats,
-  setQualityTier: enSetQualityTier
+  setQualityTier: enSetQualityTier,
+  getParkedCarsRef: () => ({ im: enSt.parkedIm, bays: enSt.parkedBays })
 };

@@ -65,6 +65,7 @@ export function createTouchControls({ getEM } = {}) {
     joyEl: null,
     knobEl: null,
     actsEl: null,
+    quickEl: null,
     toolsBtn: null,
     builtMach: '',
     joyPtr: null,
@@ -297,6 +298,46 @@ export function createTouchControls({ getEM } = {}) {
       st.actsEl = pad.querySelector('#hud-mob-acts');
       bindJoystick();
     }
+    if (!document.getElementById('hud-mob-quick')) {
+      const q = document.createElement('div');
+      q.id = 'hud-mob-quick';
+      q.setAttribute('aria-label', '快捷视角操作');
+      const items = [
+        { id: 'mode', label: '平移', icon: '✋', fn: () => {
+          const cur = em()?.cameraCtrl?.getDragMode?.() || 'pan';
+          em()?.cameraCtrl?.setDragMode?.(cur === 'pan' ? 'orbit' : 'pan');
+          const nxt = em()?.cameraCtrl?.getDragMode?.();
+          em()?.toast?.(nxt === 'pan' ? '单指拖动：移动图面' : '单指拖动：旋转视角');
+        }},
+        { id: 'zoom_in', label: '放大', icon: '＋', fn: () => em()?.cameraCtrl?.zoom?.(0.8) },
+        { id: 'zoom_out', label: '缩小', icon: '－', fn: () => em()?.cameraCtrl?.zoom?.(1.25) },
+        { id: 'overview', label: '全览', icon: '🗺', fn: () => { em()?.cameraCtrl?.reset?.(); em()?.toast?.('已回到工地全览'); } },
+        { id: 'lead', label: '主力', icon: '★', fn: () => {
+          const lead = em()?.score?.phaseCfg?.()?.lead || 'exc';
+          em()?.cameraCtrl?.focusMachine?.(lead, 34);
+          em()?.toast?.('已定位当前阶段主力机');
+        }}
+      ];
+      for (const it of items) {
+        const b = document.createElement('button');
+        b.type = 'button';
+        b.id = `mob-q-${it.id}`;
+        b.className = 'hud-btn mob-q-btn';
+        b.dataset.qid = it.id;
+        b.innerHTML = `<span>${it.icon}</span><span class="mob-q-lbl">${it.label}</span>`;
+        b.addEventListener('pointerdown', (e) => e.stopPropagation());
+        b.addEventListener('click', (e) => {
+          e.stopPropagation();
+          vibrate(10);
+          em()?.audio?.playClick?.();
+          it.fn();
+          sync(false);
+        });
+        q.appendChild(b);
+      }
+      document.body.appendChild(q);
+      st.quickEl = q;
+    }
   }
 
   function sync(force) {
@@ -328,6 +369,21 @@ export function createTouchControls({ getEM } = {}) {
     const showPad = st.touchPadOn && st.operating && !busy;
     if (st.padEl) {
       st.padEl.style.display = showPad ? 'flex' : 'none';
+    }
+    if (st.quickEl) {
+      const showQuick = (st.mobileUi || st.tabletUi || st.touchPadOn) && !busy;
+      st.quickEl.style.display = showQuick ? 'flex' : 'none';
+      const dm = curEm?.cameraCtrl?.getDragMode?.() || 'pan';
+      const modeBtn = st.quickEl.querySelector('#mob-q-mode');
+      if (modeBtn) {
+        modeBtn.classList.toggle('is-on', dm === 'pan' && !st.operating);
+        modeBtn.style.display = st.operating ? 'none' : 'flex';
+        modeBtn.innerHTML = dm === 'pan' ? '<span>✋</span><span class="mob-q-lbl">平移</span>' : '<span>↻</span><span class="mob-q-lbl">旋转</span>';
+      }
+      const ovBtn = st.quickEl.querySelector('#mob-q-overview');
+      const ldBtn = st.quickEl.querySelector('#mob-q-lead');
+      if (ovBtn) ovBtn.style.display = st.operating ? 'none' : 'flex';
+      if (ldBtn) ldBtn.style.display = st.operating ? 'none' : 'flex';
     }
     if (!showPad && (st.joyActive || st.joyPtr !== null)) {
       resetControls();

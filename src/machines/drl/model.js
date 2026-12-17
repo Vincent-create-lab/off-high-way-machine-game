@@ -11,11 +11,20 @@ import {
 } from '../../geo/builder.js';
 
 const DRL_CFG = {
-  SPAWN: [26.5, 0, 11.5],
-  PILES: [[26.5, 8.55], [29.0, 8.55], [26.5, 11.05]],
+  SPAWN: [18.5, 0, -1.65],
+  PILES: [[18.5, -4.6], [23.8, -4.6], [15.8, -1.2]],
+  PHASE_PILES: [
+    [[18.5, -4.6], [23.8, -4.6], [15.8, -1.2]],
+    [[18.5, -4.6], [23.8, -4.6], [15.8, -1.2]],
+    [[18.5, -4.6], [23.8, -4.6], [15.8, -1.2], [-11.8, -4.6], [-15.8, -4.6], [-20.4, -12.0]],
+    [[18.5, -4.6], [23.8, -4.6], [15.8, -1.2]],
+    [[15.8, -1.2], [-11.8, -4.6], [23.8, -4.6]],
+    [[15.8, -1.2], [-11.8, -4.6], [23.8, -4.6]],
+    [[-15.8, -4.6], [15.8, -1.2], [23.8, -4.6]]
+  ],
   MAX_DEPTH: 28,
   STRATA: [['topsoil', 3, 28, 35], ['clay', 9, 24, 50], ['sand', 18, 12, 25], ['rock', 28, 10, 75]],
-  STAGE_ZH: { LEVEL_MAST: '对位立桅', DRILL_DOWN: '加压钻进', EXTRACT_SPOIL: '提钻甩土', NEXT_PILE: '移位下桩' }
+  STAGE_ZH: { GARAGE_STANDBY: '车库待机', LEVEL_MAST: '对位立桅', DRILL_DOWN: '加压钻进', EXTRACT_SPOIL: '提钻甩土', NEXT_PILE: '沿建筑移位' }
 };
 
 function makeDrlDecalMat(THREE, P) {
@@ -415,6 +424,9 @@ export function buildDrlModule() {
     tiltZ: 0,
     spin: 0,
     phase: 0,
+    aiPath: null,
+    aiWpIdx: 0,
+    yawVel: 0,
     keys: {},
     heat: 0,
     coolT: 0,
@@ -448,11 +460,6 @@ export function buildDrlModule() {
     const sy = Math.sin(yaw);
     const pts = [[-1.35, -2.2], [1.35, -2.2], [-1.35, 2.2], [1.35, 2.2]];
     const hy = pts.map(([lx, lz]) => w.sampleHeight(r.position.x + lx * cy + lz * sy, r.position.z - lx * sy + lz * cy));
-    const pitch = Math.max(-0.4, Math.min(0.4, Math.atan2((hy[0] + hy[1] - hy[2] - hy[3]) * 0.5, 4.4)));
-    const roll = Math.max(-0.32, Math.min(0.32, Math.atan2((hy[1] + hy[3] - hy[0] - hy[2]) * 0.5, 2.7)));
-    r.rotation.order = 'YXZ';
-    r.rotation.x += (pitch - r.rotation.x) * 0.35;
-    r.rotation.z += (roll - r.rotation.z) * 0.35;
     const sP = Math.sin(r.rotation.x);
     const cP = Math.cos(r.rotation.x);
     const sR = Math.sin(r.rotation.z);
@@ -463,6 +470,38 @@ export function buildDrlModule() {
       if (yNeed > supportY) supportY = yNeed;
     }
     r.position.y = supportY;
+  }
+
+  function stepDrlDriveSmooth(dt, r, wx, wz, distGoal, maxV = 1.65) {
+    const dx = wx - r.position.x;
+    const dz = wz - r.position.z;
+    const d = Math.hypot(dx, dz);
+    const err = normAngle(Math.atan2(-dx, -dz) - r.rotation.y);
+    const safe = window.EM?.ai?.steerSafe?.('drl', wx, wz, Math.abs(err) < 0.75 ? 0.8 : 0.2, Math.max(-1, Math.min(1, err * 1.4)));
+    const avoidActive = !!(safe && (safe.yielding || safe.blocked));
+    let rawTurn = avoidActive ? (safe.str || 0) * 0.85 : err;
+    if (Math.abs(rawTurn) < 0.05) rawTurn = 0;
+    const tgtYawVel = Math.max(-1.05, Math.min(1.05, rawTurn * 1.4));
+    drlSt.yawVel += (tgtYawVel - drlSt.yawVel) * Math.min(1, 6.5 * dt);
+    const dYaw = drlSt.yawVel * dt;
+    r.rotation.y += dYaw;
+
+    if (safe && safe.yielding && safe.thr <= 0.02) {
+      drlSt.v += (0 - drlSt.v) * Math.min(1, 8.0 * dt);
+    } else if ((!avoidActive && Math.abs(err) < 0.75) || (avoidActive && safe.thr > 0.08)) {
+      const spdScale = safe ? Math.max(0.25, Math.min(1, safe.thr / 0.8)) : 1;
+      const tgtV = Math.min(maxV, Math.max(0.45, (distGoal ?? d) * 1.05)) * spdScale;
+      drlSt.v += (tgtV - drlSt.v) * Math.min(1, 5.5 * dt);
+      const mv = Math.min(d, drlSt.v * dt);
+      r.position.x -= Math.sin(r.rotation.y) * mv;
+      r.position.z -= Math.cos(r.rotation.y) * mv;
+      drlSt.phase += mv * 0.25;
+    } else {
+      drlSt.v += (0 - drlSt.v) * Math.min(1, 8.0 * dt);
+      drlSt.phase += Math.abs(dYaw) * 0.35;
+    }
+    drlPlaceShoes(drlSt.rig.shoesL, drlSt.phase, drlSt.rig.dummy);
+    drlPlaceShoes(drlSt.rig.shoesR, drlSt.phase, drlSt.rig.dummy);
   }
 
   function drlCollarXZ() {
@@ -496,11 +535,12 @@ export function buildDrlModule() {
         if (intent.mode !== 'zone') {
           drlSt.rpm = 0;
           drlSt.v = 0;
-          drlSt.holeDepth = Math.max(0, drlSt.holeDepth - 12 * dt);
+          drlSt.yawVel = 0;
+          drlSt.holeDepth = Math.max(0, drlSt.holeDepth - 14 * dt);
           drlSt.headY += (5.1 - drlSt.headY) * 3.5 * dt;
           if (drlSt.holeDepth <= 0.05) {
             drlSt.holeDepth = 0;
-            drlSt.stage = 'LEVEL_MAST';
+            drlSt.stage = 'NEXT_PILE';
             drlSt.stageT = 0;
           }
           return;
@@ -509,27 +549,30 @@ export function buildDrlModule() {
         const dx = intent.tx - r.position.x;
         const dz = intent.tz - r.position.z;
         const dist = Math.hypot(dx, dz);
-        const arrR = intent.arrivalR || 1.2;
+        const arrR = intent.arrivalR || 1.25;
         if (dist <= arrR) {
           drlSt.v = 0;
+          drlSt.yawVel = 0;
+          if (intent.mode === 'parade' || intent.mode === 'garage') {
+            drlSt.rpm = 0;
+            drlSt.holeDepth = 0;
+            drlSt.headY += (5.1 - drlSt.headY) * 3.0 * dt;
+            if (Number.isFinite(intent.yaw)) {
+              const dy = normAngle(intent.yaw - r.rotation.y);
+              r.rotation.y += Math.sign(dy) * Math.min(Math.abs(dy), 1.6 * dt);
+            }
+            if (intent.mode === 'garage') drlSt.stage = 'GARAGE_STANDBY';
+          }
           window.EM?.ai?.notifyArrived?.('drl');
           return;
         }
-        const err = normAngle(Math.atan2(-dx, -dz) - r.rotation.y);
-        const dYaw = Math.sign(err) * Math.min(Math.abs(err), 1.1 * dt);
-        r.rotation.y += dYaw;
-        if (Math.abs(err) < 0.6) {
-          drlSt.v = Math.min(1.6, Math.max(0.4, dist * 1.1));
-          r.position.x -= Math.sin(r.rotation.y) * drlSt.v * dt;
-          r.position.z -= Math.cos(r.rotation.y) * drlSt.v * dt;
-        } else {
-          drlSt.v = 0;
-        }
-        drlSt.phase += (Math.abs(drlSt.v) + Math.abs(dYaw) * 1.5) * 0.25 * dt;
-        drlPlaceShoes(drlSt.rig.shoesL, drlSt.phase, drlSt.rig.dummy);
-        drlPlaceShoes(drlSt.rig.shoesR, drlSt.phase, drlSt.rig.dummy);
+        stepDrlDriveSmooth(dt, r, intent.tx, intent.tz, dist, 1.65);
         return;
       }
+    }
+    if (drlSt.stage === 'GARAGE_STANDBY') {
+      drlSt.stage = 'NEXT_PILE';
+      drlSt.stageT = 0;
     }
     if (drlSt.stage === 'LEVEL_MAST') {
       drlSt.tiltX *= 0.9;
@@ -550,6 +593,8 @@ export function buildDrlModule() {
         drlSt.pulseT = 0;
         const [cx, cz] = drlCollarXZ();
         window.EM.world?.dig?.(cx, cz, 0.7, 0.12, -1.6);
+        const gy = window.EM?.phys?.groundY?.(cx, cz) ?? 0;
+        window.EM?.phys?.spawnFX?.(cx, gy + 0.25, cz, (Math.random() - 0.5) * 1.8, 1.4, (Math.random() - 0.5) * 1.8, 0.9, 1.3, 9.8, 'DIRT_WET');
       }
       if (drlSt.holeDepth >= DRL_CFG.MAX_DEPTH || drlSt.stageT >= 5.2) {
         drlSt.stage = 'EXTRACT_SPOIL';
@@ -563,44 +608,57 @@ export function buildDrlModule() {
         drlSt.pulseT = 0;
         const [cx, cz] = drlCollarXZ();
         window.EM.world?.deposit?.(cx + 1.6, cz, 1.0, 0.45);
+        const gy = window.EM?.phys?.groundY?.(cx + 1.4, cz) ?? 0;
+        window.EM?.phys?.spawnFX?.(cx + 1.4, gy + 0.35, cz, (Math.random() - 0.5) * 2.2, 1.6, (Math.random() - 0.5) * 2.2, 1.0, 1.4, 9.8, 'DIRT_DRY');
       }
       if (drlSt.stageT >= 2.2) {
+        const [cx, cz] = drlCollarXZ();
         drlSt.pilesDone++;
+        window.EM?.workflow?.recordPileDrilled?.(cx, cz);
         if (drlSt.ctrlMode === 'PLAYER') {
           window.EM.audio?.playSfx?.('thud');
           window.EM.core.emit('player:process', { kind: 'drl-pile', machine: 'drl', work: 27 });
         }
-        drlSt.pileIdx = (drlSt.pileIdx + 1) % DRL_CFG.PILES.length;
+        const phaseIdx = Math.min(DRL_CFG.PHASE_PILES.length - 1, Math.max(0, window.EM?.ai?.getPhase?.()?.idx || 0));
+        const piles = DRL_CFG.PHASE_PILES[phaseIdx] || DRL_CFG.PILES;
+        drlSt.pileIdx = (drlSt.pileIdx + 1) % piles.length;
         drlSt.holeDepth = 0;
         drlSt.collapseRisk = 0;
+        drlSt.aiPath = null;
         drlSt.stage = 'NEXT_PILE';
         drlSt.stageT = 0;
       }
     } else {
-      const [nx, nz] = DRL_CFG.PILES[drlSt.pileIdx];
+      const phaseIdx = Math.min(DRL_CFG.PHASE_PILES.length - 1, Math.max(0, window.EM?.ai?.getPhase?.()?.idx || 0));
+      const piles = DRL_CFG.PHASE_PILES[phaseIdx] || DRL_CFG.PILES;
+      const [nx, nz] = piles[drlSt.pileIdx % piles.length];
       const gx = nx;
       const gz = nz + 2.95;
-      const dx = gx - r.position.x;
-      const dz = gz - r.position.z;
-      const d = Math.hypot(dx, dz);
-      if (d > 0.25) {
-        const err = normAngle(Math.atan2(-dx, -dz) - r.rotation.y);
-        const dYaw = Math.sign(err) * Math.min(Math.abs(err), 1.0 * dt);
-        r.rotation.y += dYaw;
-        if (Math.abs(err) < 0.65) {
-          drlSt.v = Math.min(1.2, d / Math.max(0.1, dt));
-          const mv = Math.min(d, drlSt.v * dt);
-          r.position.x -= Math.sin(r.rotation.y) * mv;
-          r.position.z -= Math.cos(r.rotation.y) * mv;
-          drlSt.phase += mv * 0.25;
-        } else {
-          drlSt.v = 0;
-          drlSt.phase += Math.abs(dYaw) * 0.35;
+      const distGoal = Math.hypot(gx - r.position.x, gz - r.position.z);
+      let wx = gx;
+      let wz = gz;
+      if (distGoal > 6.5 && window.EM?.ai?.findPath) {
+        if (!drlSt.aiPath || Math.hypot(drlSt.aiPath[drlSt.aiPath.length - 1].x - gx, drlSt.aiPath[drlSt.aiPath.length - 1].z - gz) > 2.0) {
+          drlSt.aiPath = window.EM.ai.findPath(r.position.x, r.position.z, gx, gz);
+          drlSt.aiWpIdx = drlSt.aiPath.length > 1 ? 1 : 0;
         }
-        drlPlaceShoes(drlSt.rig.shoesL, drlSt.phase, drlSt.rig.dummy);
-        drlPlaceShoes(drlSt.rig.shoesR, drlSt.phase, drlSt.rig.dummy);
+        const wp = drlSt.aiPath[Math.min(drlSt.aiWpIdx, drlSt.aiPath.length - 1)];
+        if (wp && Math.hypot(wp.x - r.position.x, wp.z - r.position.z) <= 1.8 && drlSt.aiWpIdx < drlSt.aiPath.length - 1) {
+          drlSt.aiWpIdx++;
+        }
+        const cur = drlSt.aiPath[Math.min(drlSt.aiWpIdx, drlSt.aiPath.length - 1)];
+        if (cur) { wx = cur.x; wz = cur.z; }
+      }
+      const dx = wx - r.position.x;
+      const dz = wz - r.position.z;
+      const d = Math.hypot(dx, dz);
+      if (distGoal > 0.35) {
+        stepDrlDriveSmooth(dt, r, wx, wz, distGoal, 1.65);
       } else {
         drlSt.v = 0;
+        drlSt.yawVel = 0;
+        drlSt.aiPath = null;
+        r.rotation.y += normAngle(0 - r.rotation.y) * Math.min(1, 3 * dt);
         drlSt.stage = 'LEVEL_MAST';
         drlSt.stageT = 0;
       }
@@ -610,6 +668,18 @@ export function buildDrlModule() {
   function stepDrlPlayer(dt, keys) {
     const r = drlSt.rig.root;
     const turn = (keys.KeyA ? 1 : 0) - (keys.KeyD ? 1 : 0);
+    const drillingActive = !!(keys.KeyE || drlSt.rpm > 2 || drlSt.holeDepth > 0.05);
+    if (!drillingActive && (keys.KeyW || keys.KeyS)) {
+      const drv = (keys.KeyW ? 1 : 0) - (keys.KeyS ? 1 : 0);
+      drlSt.v = drv * 1.8;
+      r.position.x -= Math.sin(r.rotation.y) * drlSt.v * dt;
+      r.position.z -= Math.cos(r.rotation.y) * drlSt.v * dt;
+      drlSt.phase += drlSt.v * 0.25 * dt;
+      drlPlaceShoes(drlSt.rig.shoesL, drlSt.phase, drlSt.rig.dummy);
+      drlPlaceShoes(drlSt.rig.shoesR, drlSt.phase, drlSt.rig.dummy);
+    } else {
+      drlSt.v = 0;
+    }
     if (turn !== 0) {
       r.rotation.y += turn * 0.5 * dt;
       drlSt.phase += turn * 0.12 * dt;
@@ -618,13 +688,17 @@ export function buildDrlModule() {
     }
     drlSt.tiltX = Math.max(-0.15, Math.min(0.15, drlSt.tiltX + ((keys.ArrowUp ? 1 : 0) - (keys.ArrowDown ? 1 : 0)) * 0.25 * dt));
     drlSt.tiltZ = Math.max(-0.15, Math.min(0.15, drlSt.tiltZ + ((keys.ArrowRight ? 1 : 0) - (keys.ArrowLeft ? 1 : 0)) * 0.25 * dt));
-    drlSt.press = Math.max(5, Math.min(100, drlSt.press + ((keys.KeyW ? 1 : 0) - (keys.KeyS ? 1 : 0)) * 35 * dt));
+    if (drillingActive) {
+      drlSt.press = Math.max(5, Math.min(100, drlSt.press + ((keys.KeyW ? 1 : 0) - (keys.KeyS ? 1 : 0)) * 35 * dt));
+    }
     drlSt.rpm = Math.max(0, Math.min(36, drlSt.rpm + ((keys.KeyE ? 1 : 0) - (keys.KeyQ ? 1 : 0)) * 18 * dt));
     if (keys.KeyR) {
       drlSt.headY = Math.min(5.2, drlSt.headY + 3.2 * dt);
       if (drlSt.holeDepth >= DRL_CFG.MAX_DEPTH && drlSt.headY >= 5.0) {
+        const [cx, cz] = drlCollarXZ();
         drlSt.pilesDone++;
         drlSt.holeDepth = 0;
+        window.EM?.workflow?.recordPileDrilled?.(cx, cz);
         window.EM.audio?.playSfx?.('thud');
         window.EM.core.emit('player:process', { kind: 'drl-pile', machine: 'drl', work: 27 });
       }
@@ -712,6 +786,7 @@ export function buildDrlModule() {
       drlSt.ctrlMode = m || (drlSt.ctrlMode === 'AI' ? 'PLAYER' : 'AI');
     },
     isImmobileDuringWork,
+    isOnShuttle: () => drlSt.stage === 'NEXT_PILE',
     onWallHit(nx, nz) {
       const r = drlSt.rig?.root;
       if (!r) return;

@@ -6,3 +6,7 @@ node_modules/
 dist/
 dist-single/
 *.local
+assets/raw-audio/
+promo/
+shots/
+.history/
